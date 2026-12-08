@@ -102,6 +102,7 @@ namespace StartPack
         [ScriptIgnore] public int Progress { get; set; }
         [ScriptIgnore] public string HostsState { get; set; }   // "", "checking", "ok", "dead", "fixing", "error"
         [ScriptIgnore] public string HostsIp { get; set; }
+        [ScriptIgnore] public bool LaunchViaProxy { get; set; }   // этот запуск — через ByeDPI (только в режиме ByeDPI, не при zapret)
 
         public Item()
         {
@@ -188,6 +189,7 @@ namespace StartPack
         public bool UpdateNotify { get; set; }   // напоминать об обновлениях из трея
         public string SeenVersion { get; set; }  // «Что нового» уже показано для этой версии
         public string OfferedVersion { get; set; }   // окно «Вышла новая версия» уже показано для этой версии
+        public string OfferedAt { get; set; }        // когда показано (снова — через 3 дня, если не обновились)
         public string ActiveProfile { get; set; }
         public List<Profile> Profiles { get; set; }
         public int WinX { get; set; }
@@ -950,12 +952,14 @@ namespace StartPack
 
         public static void SetAutostart(bool on)
         {
+            if (Program.Preview) return;
             if (on) CreateShortcut(StartupLnk, Application.ExecutablePath, "/autorun", "Старт-пак: запустить всё");
             else if (File.Exists(StartupLnk)) File.Delete(StartupLnk);
         }
 
         public static void SetRunAllShortcut(bool on)
         {
+            if (Program.Preview) return;
             if (on) CreateShortcut(RunAllLnk, Application.ExecutablePath, "/autorun", "Запустить всё из Старт-пака одним двойным щелчком");
             else if (File.Exists(RunAllLnk)) File.Delete(RunAllLnk);
         }

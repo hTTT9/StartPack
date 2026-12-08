@@ -56,7 +56,7 @@ namespace StartPack
             this.testLog = testLog;
             this.loadWarning = loadWarning;
 
-            Text = Core.Title;
+            Text = Program.Preview ? Core.Title + " — тестовая сборка " + Core.Version : Core.Title;
             KeyPreview = true;
             StartPosition = FormStartPosition.CenterScreen;
             // высота — чтобы все карточки помещались без прокрутки (но не выше 90% экрана)
@@ -113,6 +113,7 @@ namespace StartPack
             cards.ToggleClick += it =>
             {
                 it.Enabled = !it.Enabled;
+                ExclusiveToggle(it);
                 cfg.StoreProfile();
                 SaveCfg();
                 RefreshState();
@@ -861,6 +862,12 @@ namespace StartPack
                 su.Font = Fonts.Semi(10f);
                 m.Items.Add(new ToolStripSeparator());
             }
+            if (Program.Preview)
+                Menus.Add(m.Items, "Пример: окно обновления (как у старых версий)", Glyph.Download, delegate
+                {
+                    // те же новинки, что попадут в whatsnew.json выпуска, — как их увидит старая версия
+                    if (ShowOffer(Core.Version, WhatsNew.FromJson(WhatsNew.ToJson(), Core.Version))) Status("Это пример — в тестовой сборке обновление не ставится.");
+                });
             Menus.Add(m.Items, "Что нового в " + Core.Version, Glyph.Star, delegate { ShowWhatsNew(WhatsNew.Releases.Where(r => r.Version == Core.Version).ToList(), false); });
             Menus.Add(m.Items, "Журнал и отчёт", "", delegate { ShowJournal(); });
             Menus.Add(m.Items, "Установить программы", Glyph.Download, delegate { ShowInstalls(); });

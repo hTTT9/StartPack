@@ -22,6 +22,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           powershell -ExecutionPolicy Bypass -File pack.ps1 -NoDesktop
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          # новинки файлом: старые версии показывают по нему «что будет в обновлении» до установки
+          $p = Start-Process -FilePath out\StartPack.exe -ArgumentList '/whatsnew-json', "`"$PWD\out\whatsnew.json`"" -Wait -PassThru
+          if (-not (Test-Path out\whatsnew.json)) { Write-Error 'whatsnew.json не создан'; exit 1 }
 
       - name: Проверить, что версия в теге совпадает с версией программы
         shell: pwsh
@@ -51,7 +54,7 @@ jobs:
         run: |
           $tag = '${{ github.ref_name }}'
           $ver = $tag.TrimStart('v')
-          $files = @('out\StartPack.exe', "out\StartPack-$ver.zip", 'out\SHA256SUMS.txt')
+          $files = @('out\StartPack.exe', "out\StartPack-$ver.zip", 'out\SHA256SUMS.txt', 'out\whatsnew.json')
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
             # выпуск уже есть (метку отправили повторно) — заменить файлы и описание

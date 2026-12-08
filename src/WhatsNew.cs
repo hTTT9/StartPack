@@ -38,15 +38,15 @@ namespace StartPack
                         Short = "Обход блокировок не для всего ПК, а только для отмеченных программ. Остальное работает напрямую.",
                         Details = "Раньше обход делал только zapret — сразу для всего компьютера. Теперь можно иначе: Старт-пак ставит ByeDPI, маленький прокси на этом ПК, " +
                                   "и через него открываются только отмеченные браузеры (Chrome, Opera GX, Edge, Яндекс, Brave, Vivaldi) и Discord.\n\n" +
-                                  "Удобно, если zapret мешает другим программам или обход нужен только в одном браузере. Вместе с zapret ByeDPI включать не нужно.\n\n" +
+                                  "Удобно, если zapret мешает другим программам или обход нужен только в одном браузере. Основным остаётся zapret: ByeDPI появляется под ним выключенным, а вместе они не работают — Старт-пак следит за этим сам.\n\n" +
                                   "Ограничения: голосовые каналы Discord через прокси не идут, Firefox не поддерживается.",
                         Steps = new[]
                         {
                             "«Добавить» внизу → «Обход только для браузера и Discord». Старт-пак скачает ByeDPI и проверит его.",
                             "Отметьте программы, которые должны идти через обход. Найденные на ПК браузеры можно сразу добавить в список.",
-                            "Согласитесь выключить zapret в «Запустить всё» — иначе он будет мешать.",
+                            "Включите переключатель у карточки ByeDPI — zapret в «Запустить всё» выключится сам. Вернуться на zapret — включить его переключатель.",
                             "Отключите VPN и нажмите на карточке ByeDPI «Набор» → «Подобрать тестом»: Старт-пак найдёт набор, который работает у вашего провайдера.",
-                            "Открывайте браузер и Discord из Старт-пака — так они пойдут через обход.",
+                            "Открывайте браузер и Discord из Старт-пака — так они пойдут через обход. Пока работает zapret, они открываются как обычно: обход делает он.",
                         },
                         Action = "add-byedpi", ActionLabel = "Настроить сейчас"
                     },
@@ -155,6 +155,48 @@ namespace StartPack
         }
 
         public static NewsRelease Current { get { return Releases.FirstOrDefault(r => r.Version == Core.Version) ?? Releases.FirstOrDefault(); } }
+
+        // whatsnew.json — те же новинки файлом. Он лежит в выпуске на GitHub, и старая версия Старт-пака показывает
+        // по нему «что будет в обновлении» — с «Подробнее» и шагами — ещё до установки.
+        public static string ToJson()
+        {
+            var list = Releases.Select(r => new Dictionary<string, object>
+            {
+                { "version", r.Version },
+                { "items", r.Items.Select(i => new Dictionary<string, object>
+                    {
+                        { "glyph", i.Glyph }, { "title", i.Title }, { "short", i.Short }, { "details", i.Details }, { "steps", i.Steps }
+                    }).ToList() }
+            }).ToList();
+            return new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(new Dictionary<string, object> { { "format", 1 }, { "releases", list } });
+        }
+
+        // Новинки версии из whatsnew.json. Кнопок «Попробовать» нет: их действия есть только в новой версии.
+        public static List<NewsItem> FromJson(string json, string version)
+        {
+            var res = new List<NewsItem>();
+            var d = new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);
+            object rels;
+            if (d == null || !d.TryGetValue("releases", out rels) || !(rels is System.Collections.IEnumerable)) return res;
+            foreach (object o in (System.Collections.IEnumerable)rels)
+            {
+                var r = o as Dictionary<string, object>;
+                if (r == null || Convert.ToString(r["version"]) != version) continue;
+                foreach (object io in (System.Collections.IEnumerable)r["items"])
+                {
+                    var it = io as Dictionary<string, object>;
+                    if (it == null) continue;
+                    Func<string, string> s = k => { object v; return it.TryGetValue(k, out v) && v != null ? Convert.ToString(v) : ""; };
+                    var steps = new List<string>();
+                    object sv;
+                    if (it.TryGetValue("steps", out sv) && sv is System.Collections.IEnumerable && !(sv is string))
+                        foreach (object x in (System.Collections.IEnumerable)sv) steps.Add(Convert.ToString(x));
+                    string glyph = s("glyph");
+                    res.Add(new NewsItem { Glyph = glyph.Length > 0 ? glyph : StartPack.Glyph.Star, Title = s("title"), Short = s("short"), Details = s("details"), Steps = steps.ToArray() });
+                }
+            }
+            return res;
+        }
 
         // Описание выпуска с GitHub → короткие строки для окна «Вышла новая версия».
         public static List<NewsItem> FromNotes(string notes)

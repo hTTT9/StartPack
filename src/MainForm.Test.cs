@@ -321,6 +321,13 @@ namespace StartPack
                 var parsed = WhatsNew.FromNotes(notes);
                 Log((parsed.Count == 2 && parsed[0].Short == "Первая новинка с жирным словом." && parsed[1].Short == "Вторая новинка, ссылка." ? "ок  " : "ОШИБКА ") +
                     "строки выпуска с GitHub: " + string.Join(" | ", parsed.Select(x => x.Short)));
+                DateTime now = DateTime.Now;
+                string at = now.AddDays(-1).ToString("o", System.Globalization.CultureInfo.InvariantCulture), old = now.AddDays(-3.1).ToString("o", System.Globalization.CultureInfo.InvariantCulture);
+                bool due = OfferDue(null, null, "3.9.5", now) && !OfferDue("3.9.5", at, "3.9.5", now) && OfferDue("3.9.5", old, "3.9.5", now) && OfferDue("3.9.5", at, "3.9.6", now);
+                Log((due ? "ок  " : "ОШИБКА ") + "окно обновления: сразу, не чаще раза в 3 дня, о новой версии — сразу");
+                var rt = WhatsNew.FromJson(WhatsNew.ToJson(), Core.Version);
+                Log((rt.Count == WhatsNew.Current.Items.Count && rt.All(x => x.Action == null) && rt[0].Steps.Length == WhatsNew.Current.Items[0].Steps.Length ? "ок  " : "ОШИБКА ") +
+                    "whatsnew.json: новинок " + rt.Count + ", с шагами и «Подробнее», без кнопок новой версии");
                 string startTheme = Theme.Current.Dark ? "dark" : "light";
                 foreach (string th in new[] { startTheme, startTheme == "dark" ? "light" : "dark" })
                 {
@@ -341,6 +348,9 @@ namespace StartPack
                     using (var f = new WhatsNewForm("Вышел Старт-пак 3.9.5", "У вас " + Core.Version + ". Обновление займёт несколько секунд: Старт-пак скачает новую версию с GitHub, проверит её и перезапустится. Список программ и настройки сохранятся.",
                         WhatsNew.FromNotes(notes), "Обновить сейчас", "Позже", "Подробнее на GitHub", SelfUpdate.ReleasesPage))
                         SnapDialog(f, testLog + ".update-offer-" + th + ".png");
+                    using (var f = new WhatsNewForm("Вышел Старт-пак 3.9.5", "У вас " + Core.Version + ". Вот что изменится — «Подробнее» расскажет о каждой новинке. Обновление займёт несколько секунд: Старт-пак скачает новую версию с GitHub, проверит её и перезапустится. Список программ и настройки сохранятся.",
+                        rt, "Обновить сейчас", "Позже", "Подробнее на GitHub", SelfUpdate.ReleasesPage))
+                        SnapDialog(f, testLog + ".update-offer-rich-" + th + ".png");
                 }
                 Theme.Apply(cfg.Theme);
                 ApplyTheme();
@@ -378,13 +388,31 @@ namespace StartPack
                     string got = Bypass.ProxyKind(new Item { Path = k.Item1, Special = "" });
                     Log((got == k.Item2 ? "ок  " : "ОШИБКА ") + "через обход можно: " + System.IO.Path.GetFileName(k.Item1) + " → " + (got ?? "нет"));
                 }
-                var chrome = new Item { Name = "Chrome", Path = kinds[0].Item1, Args = "--profile-directory=Default", Special = "", ViaBypass = true };
-                var disc = new Item { Name = "Discord", Path = kinds[4].Item1, Args = "--processStart Discord.exe", Special = "", ViaBypass = true };
+                var chrome = new Item { Name = "Chrome", Path = kinds[0].Item1, Args = "--profile-directory=Default", Special = "", ViaBypass = true, LaunchViaProxy = true };
+                var disc = new Item { Name = "Discord", Path = kinds[4].Item1, Args = "--processStart Discord.exe", Special = "", ViaBypass = true, LaunchViaProxy = true };
                 string ca = Bypass.WithProxy(chrome, chrome.Args), da = Bypass.WithProxy(disc, disc.Args);
                 Log((ca == "--profile-directory=Default --proxy-server=\"socks5://127.0.0.1:10801\"" ? "ок  " : "ОШИБКА ") + "Chrome запускается с: " + ca);
                 Log((da == "--processStart Discord.exe --process-start-args \"--proxy-server=socks5://127.0.0.1:10801\"" ? "ок  " : "ОШИБКА ") + "Discord запускается с: " + da);
-                chrome.ViaBypass = false;
+                chrome.LaunchViaProxy = false;
+                Log((Bypass.WithProxy(chrome, chrome.Args) == chrome.Args ? "ок  " : "ОШИБКА ") + "при zapret (не в режиме ByeDPI) — без прокси, даже с отметкой «через обход»");
+                chrome.ViaBypass = false; chrome.LaunchViaProxy = true;
                 Log((Bypass.WithProxy(chrome, chrome.Args) == chrome.Args ? "ок  " : "ОШИБКА ") + "без отметки — без прокси");
+                Log((!Bypass.Template().Enabled ? "ок  " : "ОШИБКА ") + "ByeDPI добавляется выключенным: основной обход — zapret");
+                // zapret и ByeDPI не включаются в «Запустить всё» вместе
+                Core.Frozen = true;
+                var zt = Templates.ZapretAt(@"C:\zapret\general (ALT).bat"); zt.Enabled = true;
+                var bt = Bypass.Template(); bt.Enabled = false;
+                cfg.Items.Add(zt); cfg.Items.Add(bt);
+                var realZ = cfg.Items.Where(x => x != zt && x != bt && (x.UpdateKind == "zapret" || x.Special == "byedpi")).ToList();
+                var realOn = realZ.ToDictionary(x => x, x => x.Enabled);
+                bt.Enabled = true; ExclusiveToggle(bt);
+                bool a1 = !zt.Enabled && bt.Enabled;
+                zt.Enabled = true; ExclusiveToggle(zt);
+                bool a2 = zt.Enabled && !bt.Enabled;
+                cfg.Items.Remove(zt); cfg.Items.Remove(bt);
+                foreach (var kv in realOn) kv.Key.Enabled = kv.Value;
+                Core.Frozen = false;
+                Log((a1 && a2 ? "ок  " : "ОШИБКА ") + "включили ByeDPI — zapret выключился, и наоборот");
                 Item bdt = Bypass.Template();
                 Log((Bypass.Current(bdt) == Bypass.Presets[0] && bdt.Args.StartsWith("-i 127.0.0.1 ") ? "ок  " : "ОШИБКА ") + "ByeDPI слушает только этот ПК: " + bdt.Args);
                 Log((Core.KindFromPath(Bypass.Exe) == "byedpi" ? "ок  " : "ОШИБКА ") + "ciadpi.exe узнаётся как ByeDPI");
@@ -406,7 +434,7 @@ namespace StartPack
                     if (brs.Count > 0 && !Core.RunningNames().Contains("ciadpi"))
                     {
                         var b = brs[0];
-                        var bi = new Item { Name = b.Key, Path = b.Value, Special = "", ViaBypass = true };
+                        var bi = new Item { Name = b.Key, Path = b.Value, Special = "", ViaBypass = true, LaunchViaProxy = true };
                         Func<Task<string>> dump = () => Task.Run(() =>
                         {
                             string prof = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "startpack-test-browser-" + Guid.NewGuid().ToString("N").Substring(0, 6));

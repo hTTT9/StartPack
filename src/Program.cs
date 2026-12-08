@@ -20,6 +20,8 @@ namespace StartPack
         const string RunEvent = @"Local\StartPack-runall";
         const string ExitEvent = @"Local\StartPack-exit";
 
+        public static bool Preview;   // тестовая сборка: не трогает автозагрузку, ярлыки, горячую клавишу, обновления
+
         [STAThread]
         static void Main(string[] args)
         {
@@ -39,6 +41,15 @@ namespace StartPack
                 Environment.Exit(ZapretWatch.Run(args[zc + 1], args[zc + 2], live));
                 return;
             }
+            // /whatsnew-json <файл> — новинки для окна «Вышла новая версия» у старых версий (кладётся в выпуск)
+            int wj = Array.FindIndex(args, a => a.Equals("/whatsnew-json", StringComparison.OrdinalIgnoreCase));
+            if (wj >= 0 && wj + 1 < args.Length)
+            {
+                System.IO.File.WriteAllText(args[wj + 1], WhatsNew.ToJson(), new System.Text.UTF8Encoding(false));
+                return;
+            }
+            // /preview — тестовая сборка рядом с обычным Старт-паком: своё окно, ничего не меняет в системе
+            Preview = args.Any(a => a.Equals("/preview", StringComparison.OrdinalIgnoreCase));
             string testLog = null;
             int ti = Array.FindIndex(args, a => a.Equals("/test", StringComparison.OrdinalIgnoreCase));
             if (ti >= 0 && ti + 1 < args.Length) testLog = args[ti + 1];
@@ -46,14 +57,14 @@ namespace StartPack
 
             SelfUpdate.JustUpdated = args.Any(a => a.Equals("/updated", StringComparison.OrdinalIgnoreCase));
             // /update — скачанная новая версия ставит себя на место старой и открывается
-            if (testLog == null && args.Any(a => a.Equals("/update", StringComparison.OrdinalIgnoreCase)))
+            if (testLog == null && !Preview && args.Any(a => a.Equals("/update", StringComparison.OrdinalIgnoreCase)))
             {
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 Setup.SilentUpdate();
                 return;
             }
-            if (testLog == null && (args.Any(a => a.Equals("/uninstall", StringComparison.OrdinalIgnoreCase)) || args.Any(a => a.Equals("/install", StringComparison.OrdinalIgnoreCase)) || (!autorun && !trayOnly)))
+            if (testLog == null && !Preview && (args.Any(a => a.Equals("/uninstall", StringComparison.OrdinalIgnoreCase)) || args.Any(a => a.Equals("/install", StringComparison.OrdinalIgnoreCase)) || (!autorun && !trayOnly)))
             {
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
@@ -64,7 +75,7 @@ namespace StartPack
             }
 
             bool created;
-            string mutexName = testLog == null ? "StartPack-single-instance" : "StartPack-test-" + System.Diagnostics.Process.GetCurrentProcess().Id;
+            string mutexName = Preview ? "StartPack-preview" : testLog == null ? "StartPack-single-instance" : "StartPack-test-" + System.Diagnostics.Process.GetCurrentProcess().Id;
             using (var m = new Mutex(true, mutexName, out created))
             {
                 if (!created)

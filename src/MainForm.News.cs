@@ -69,25 +69,68 @@ namespace StartPack
             }
         }
 
-        // Нашлась новая версия: один раз за версию показать, что в ней, и предложить обновиться.
+        // Нашлась новая версия: окно «Вышел Старт-пак …» сразу, а после «Позже» — не чаще раза в 3 дня, пока не обновятся.
+        // Всё это время в шапке видна кнопка «Обновить».
+        public const int OfferEveryDays = 3;
+
+        public static bool OfferDue(string offeredVersion, string offeredAt, string version, DateTime now)
+        {
+            if ((offeredVersion ?? "") != version) return true;          // новая версия — предложить сразу
+            DateTime at;
+            if (!DateTime.TryParse(offeredAt ?? "", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out at)) return true;
+            return (now - at).TotalDays >= OfferEveryDays;
+        }
+
         async Task OfferSelfUpdate(SelfUpdate.Info i)
         {
-            if (testLog != null || !Visible || newsOpen || i == null || !i.Newer) return;
-            if ((cfg.OfferedVersion ?? "") == i.Version) return;
+            if (testLog != null || Program.Preview || !Visible || newsOpen || i == null || !i.Newer) return;
+            if (!OfferDue(cfg.OfferedVersion, cfg.OfferedAt, i.Version, DateTime.Now)) return;
             cfg.OfferedVersion = i.Version;
+            cfg.OfferedAt = DateTime.Now.ToString("o", System.Globalization.CultureInfo.InvariantCulture);
             SaveCfg();
+            List<NewsItem> items = await NewsOf(i);
+            bool go = ShowOffer(i.Version, items);
+            Journal.Write("обновление", "предложено " + i.Version + ": " + (go ? "обновить сейчас" : "позже, напомню через " + OfferEveryDays + " дня"));
+            if (go) await RunSelfUpdate(true);
+            else Status("Хорошо, напомню через " + OfferEveryDays + " дня. Обновиться можно в любой момент — кнопка «Обновить» вверху.");
+        }
+
+        // Что будет в обновлении: подробные новинки из whatsnew.json выпуска, а если его нет — строки описания выпуска.
+        async Task<List<NewsItem>> NewsOf(SelfUpdate.Info i)
+        {
+            if (i.NewsUrl != null)
+            {
+                try
+                {
+                    string json;
+                    using (var wc = Core.NewClient())
+                    {
+                        var dl = wc.DownloadStringTaskAsync(i.NewsUrl);
+                        if (await Task.WhenAny(dl, Task.Delay(6000)) != dl) throw new TimeoutException();
+                        json = dl.Result;
+                    }
+                    List<NewsItem> rich = WhatsNew.FromJson(json, i.Version);
+                    if (rich.Count > 0) return rich;
+                }
+                catch (Exception ex) { Journal.Write("обновление", "whatsnew.json не прочитан: " + ex.Message); }
+            }
             List<NewsItem> notes = WhatsNew.FromNotes(i.Notes);
             if (notes.Count == 0) notes.Add(new NewsItem { Glyph = Glyph.Check, Short = "Подробности — на странице выпуска на GitHub." });
-            bool go;
+            return notes;
+        }
+
+        bool ShowOffer(string version, List<NewsItem> items)
+        {
             newsOpen = true;
-            using (var f = new WhatsNewForm("Вышел Старт-пак " + i.Version,
-                "У вас " + Core.Version + ". Обновление займёт несколько секунд: Старт-пак скачает новую версию с GitHub, проверит её и перезапустится. Список программ и настройки сохранятся.",
-                notes, "Обновить сейчас", "Позже", "Подробнее на GitHub", SelfUpdate.ReleasesPage))
+            bool go;
+            bool rich = items.Any(x => x.HasMore);
+            using (var f = new WhatsNewForm("Вышел Старт-пак " + version,
+                "У вас " + Core.Version + ". " + (rich ? "Вот что изменится — «Подробнее» расскажет о каждой новинке. " : "") +
+                "Обновление займёт несколько секунд: Старт-пак скачает новую версию с GitHub, проверит её и перезапустится. Список программ и настройки сохранятся.",
+                items, "Обновить сейчас", "Позже", "Подробнее на GitHub", SelfUpdate.ReleasesPage))
                 go = f.ShowDialog(this) == DialogResult.Yes;
             newsOpen = false;
-            Journal.Write("обновление", "предложено " + i.Version + ": " + (go ? "обновить сейчас" : "позже"));
-            if (go) await RunSelfUpdate(true);
-            else Status("Новая версия " + i.Version + " — когда будет удобно, кнопка «Обновить» вверху.");
+            return go;
         }
     }
 }

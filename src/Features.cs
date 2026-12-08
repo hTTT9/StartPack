@@ -70,6 +70,7 @@ namespace StartPack
 
         public static void SetEnabled(string name, bool on)
         {
+            if (Program.Preview) return;
             var data = new byte[12];
             data[0] = (byte)(on ? 2 : 3);
             if (!on) BitConverter.GetBytes(DateTime.UtcNow.ToFileTimeUtc()).CopyTo(data, 4);

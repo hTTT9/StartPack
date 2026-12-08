@@ -34,7 +34,7 @@ namespace StartPack
 
         public class Info
         {
-            public string Tag, Version, ExeUrl, Sha256, SumsUrl, Notes, PageUrl;
+            public string Tag, Version, ExeUrl, Sha256, SumsUrl, Notes, PageUrl, NewsUrl;   // NewsUrl — whatsnew.json: что будет в обновлении
             public bool Newer { get { return Core.CompareVersions(Version, Core.Version) > 0; } }
         }
 
@@ -81,6 +81,7 @@ namespace StartPack
                                 i.Sha256 = Convert.ToString(dg).Substring(7).ToLowerInvariant();
                         }
                         else if (name.Equals("SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase)) i.SumsUrl = url;
+                        else if (name.Equals("whatsnew.json", StringComparison.OrdinalIgnoreCase)) i.NewsUrl = url;
                     }
                 Last = i;
                 return i;

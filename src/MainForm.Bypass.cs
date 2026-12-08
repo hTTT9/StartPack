@@ -39,7 +39,7 @@ namespace StartPack
             {
                 if (!Ask("Обход только для выбранных программ",
                     "Старт-пак поставит ByeDPI — маленький прокси на этом ПК (github.com/hufrea/byedpi, около 130 КБ). Через него пойдут только отмеченные вами браузеры и Discord, остальные программы — как обычно.\n\n" +
-                    "Это замена zapret для тех, кому обход нужен не везде. Вместе с zapret включать не нужно.\n\n" +
+                    "Это замена zapret для тех, кому обход нужен не везде. Карточка появится под zapret выключенной: включите её переключатель, когда захотите перейти, — zapret выключится сам, вместе они не работают.\n\n" +
                     "Голосовые каналы Discord через прокси не идут — для них по-прежнему нужен zapret или VPN.",
                     Bypass.Installed ? "Добавить" : "Скачать и добавить", "Отмена")) return;
                 if (!Bypass.Installed)
@@ -58,14 +58,29 @@ namespace StartPack
                 Journal.Write("список", "добавлен обход для выбранных программ (ByeDPI)");
             }
             ChooseBypassApps(bd);
-            Item zap = cfg.Items.FirstOrDefault(i => i.UpdateKind == "zapret" && i.Enabled);
-            if (zap != null && Ask("Выключить zapret в «Запустить всё»?", "Теперь обход делает ByeDPI для выбранных программ. Если zapret тоже будет запускаться, он будет обходить блокировки для всего ПК и мешать ByeDPI.\n\nВыключить zapret в «Запустить всё»? Карточка останется — его можно включить обратно переключателем.", "Выключить zapret", "Оставить"))
+            if (!bd.Enabled) Status("ByeDPI добавлен под zapret и пока выключен. Чтобы перейти на него, включите его переключатель — zapret выключится сам.");
+        }
+
+        // zapret и ByeDPI не работают вместе: включили одного в «Запустить всё» — второго выключить.
+        void ExclusiveToggle(Item it)
+        {
+            if (!it.Enabled) return;
+            bool z = it.UpdateKind == "zapret", b = it.Special == "byedpi";
+            if (!z && !b) return;
+            var other = cfg.Items.Where(x => x != it && x.Enabled && (z ? x.Special == "byedpi" : x.UpdateKind == "zapret")).ToList();
+            foreach (Item o in other) o.Enabled = false;
+            if (other.Count > 0)
             {
-                zap.Enabled = false;
-                cfg.StoreProfile();
-                SaveCfg();
-                RefreshState();
+                Status((z ? "Обход снова делает zapret — ByeDPI выключен" : "Обход теперь делает ByeDPI — zapret выключен") + " из «Запустить всё»: вместе они не работают.");
+                Journal.Write("обход", "в «Запустить всё»: " + (z ? "zapret вместо ByeDPI" : "ByeDPI вместо zapret"));
             }
+        }
+
+        // Режим «обход для выбранных программ»: ByeDPI работает или включён в «Запустить всё», а zapret не работает.
+        bool ByeDpiMode(HashSet<string> run)
+        {
+            Item bd = Bypass.Find(cfg);
+            return bd != null && !Core.ZapretRunning(run) && (Bypass.Running(run) || bd.Enabled);
         }
 
         // Окно с переключателями: какие программы открывать через обход. Найденные браузеры не из списка — можно добавить.
@@ -131,13 +146,39 @@ namespace StartPack
         async Task<bool> BeforeLaunch(Item it, bool inSequence)
         {
             var running = Core.RunningNames();
-            if (it.Special == "byedpi" && Core.ZapretRunning(running) && !inSequence)
+            it.LaunchViaProxy = false;
+            // ByeDPI при работающем zapret: вместе они не работают
+            if (it.Special == "byedpi" && Core.ZapretRunning(running))
             {
                 Item z = ZapretItem();
-                if (z != null && Ask("Сейчас работает zapret", "zapret обходит блокировки для всего ПК и будет мешать ByeDPI. Остановить zapret? Windows спросит права администратора.", "Остановить zapret", "Оставить"))
-                    await ZapretStop(z);
+                if (inSequence || z == null)
+                {
+                    SetMsg(it, "не запущен: сейчас работает zapret, а вместе они не работают", true);
+                    return false;
+                }
+                if (!Ask("Перейти с zapret на ByeDPI?", "Сейчас обход делает zapret — для всего ПК. Вместе с ByeDPI они не работают. Остановить zapret и запустить ByeDPI? Windows спросит права администратора.", "Перейти на ByeDPI", "Отмена"))
+                    return false;
+                await ZapretStop(z);
+                if (Core.ZapretRunning()) return false;
+            }
+            // zapret при работающем ByeDPI
+            if (it.UpdateKind == "zapret" && Bypass.Running(running))
+            {
+                Item bd0 = Bypass.Find(cfg);
+                if (inSequence || bd0 == null)
+                {
+                    SetMsg(it, "не запущен: сейчас работает ByeDPI, а вместе они не работают", true);
+                    return false;
+                }
+                if (!Ask("Перейти с ByeDPI на zapret?", "Сейчас обход делает ByeDPI — для отмеченных программ. Вместе с zapret они не работают. Остановить ByeDPI и запустить zapret?\n\nБраузеры, открытые через ByeDPI, после этого нужно будет открыть заново.", "Перейти на zapret", "Отмена"))
+                    return false;
+                await StopItem(bd0);
+                openedViaBypass.Clear();
             }
             if (!it.ViaBypass || Bypass.ProxyKind(it) == null) return true;
+            // отметка «через обход» действует только в режиме ByeDPI; при zapret программа открывается как обычно
+            if (!ByeDpiMode(running)) return true;
+            it.LaunchViaProxy = true;
             Item bd = Bypass.Find(cfg);
             if (bd == null || !Core.PathExists(bd.Path))
             {

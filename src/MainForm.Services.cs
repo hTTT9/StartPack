@@ -660,6 +660,7 @@ namespace StartPack
 
         async Task RunSelfUpdate(bool confirmed = false)
         {
+            if (Program.Preview) { Status("Это тестовая сборка — обновление в ней не ставится."); return; }
             SelfUpdate.Info i = SelfUpdate.Last;
             if (i == null || !i.Newer || i.ExeUrl == null)
             {

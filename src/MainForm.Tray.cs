@@ -144,7 +144,7 @@ namespace StartPack
         void OnClosing(object sender, FormClosingEventArgs e)
         {
             SaveBounds();
-            if (!exiting && cfg.Tray && tray != null && e.CloseReason == CloseReason.UserClosing && testLog == null)
+            if (!exiting && cfg.Tray && tray != null && e.CloseReason == CloseReason.UserClosing && testLog == null && !Program.Preview)
             {
                 e.Cancel = true;
                 HideToTray();
@@ -209,6 +209,7 @@ namespace StartPack
 
         void Watchdog()
         {
+            if (Program.Preview) return;   // тестовая сборка не перезапускает программы — это делает обычный Старт-пак
             foreach (Item it in cfg.Items)
             {
                 if (!it.Watch || Core.ProcNames(it).Length == 0 || it.Special == "happ") { wasRunning.Remove(it); continue; }
@@ -256,7 +257,7 @@ namespace StartPack
 
         void ApplyHotkey()
         {
-            if (!IsHandleCreated) return;
+            if (!IsHandleCreated || Program.Preview) return;
             UnregisterHotKey(Handle, HotkeyId);
             UnregisterHotKey(Handle, HotkeyId + 2);
             hotkeyOk = false;

@@ -112,7 +112,7 @@ namespace StartPack
         public static string WithProxy(Item it, string args)
         {
             args = args ?? "";
-            if (!it.ViaBypass) return args;
+            if (!it.ViaBypass || !it.LaunchViaProxy) return args;
             string kind = ProxyKind(it);
             string exe = (Path.GetFileNameWithoutExtension(Core.Expand(it.Path)) ?? "").ToLowerInvariant();
             if (kind == "discord" && exe == "update")
@@ -148,7 +148,8 @@ namespace StartPack
             return new Item
             {
                 Name = "Обход для выбранных программ (ByeDPI)", Path = Exe, Args = ArgsFor(Presets[0]), ProcessName = "ciadpi",
-                Special = "byedpi", Watch = true, Delay = 1, WaitReady = true
+                Special = "byedpi", Watch = true, Delay = 1, WaitReady = true,
+                Enabled = false   // по умолчанию основной обход — zapret; ByeDPI включают вместо него
             };
         }
 
