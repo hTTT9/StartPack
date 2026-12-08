@@ -84,7 +84,7 @@ namespace StartPack
         public static bool SortLast(Config c)
         {
             var all = c.Items.Select((it, n) => new { it, n })
-                .OrderBy(x => Sections.Rank(x.it)).ThenBy(x => IsVpn(x.it) ? Rank(x.it) : 0).ThenBy(x => x.n)
+                .OrderBy(x => Sections.Rank(x.it)).ThenBy(x => x.n)
                 .Select(x => x.it).ToList();
             if (all.SequenceEqual(c.Items)) return false;
             c.Items = all;

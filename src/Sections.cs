@@ -2,6 +2,7 @@
 // Порядок разделов — это и порядок «Запустить всё»: сначала обход, потом программы, VPN — в конце (их обычно включают вручную).
 
 using System;
+using System.Linq;
 
 namespace StartPack
 {
@@ -9,17 +10,26 @@ namespace StartPack
     {
         public const string Bypass = "Обход блокировок", Apps = "Программы", Vpn = "VPN";
 
-        public static int Rank(Item it)
+        public static readonly string[] Default = { Bypass, Apps, Vpn };
+        static string[] order = Default;
+
+        // Порядок разделов из настроек (его можно поменять, щёлкнув по заголовку раздела). Неизвестное — по умолчанию.
+        public static void SetOrder(System.Collections.Generic.List<string> o)
         {
-            if (VpnCtl.IsVpn(it)) return 2;
-            if (it.UpdateKind == "zapret" || it.Special == "byedpi" || (it.Repo ?? "").Equals("Flowseal/tg-ws-proxy", StringComparison.OrdinalIgnoreCase)) return 0;
-            return 1;
+            if (o == null || o.Count != Default.Length || Default.Any(d => !o.Contains(d))) { order = Default; return; }
+            order = o.ToArray();
         }
+
+        public static string[] Order { get { return order; } }
 
         public static string Of(Item it)
         {
-            switch (Rank(it)) { case 0: return Bypass; case 2: return Vpn; default: return Apps; }
+            if (VpnCtl.IsVpn(it)) return Vpn;
+            if (it.UpdateKind == "zapret" || it.Special == "byedpi" || (it.Repo ?? "").Equals("Flowseal/tg-ws-proxy", StringComparison.OrdinalIgnoreCase)) return Bypass;
+            return Apps;
         }
+
+        public static int Rank(Item it) { return Array.IndexOf(order, Of(it)); }
 
         public static string Glyph(string section)
         {

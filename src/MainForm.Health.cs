@@ -3,6 +3,7 @@
 using System;
 using System.Drawing;
 using System.Linq;
+using System.Windows.Forms;
 
 namespace StartPack
 {
@@ -32,6 +33,77 @@ namespace StartPack
             catch (Exception ex) { Status("Не открылось: " + ex.Message + " — " + p.Url); return; }
             Journal.Write("спасибо", "открыта страница: " + p.Url);
             Status("Открыл страницу «" + p.Who + "» на GitHub. Звезда ⭐ там вверху справа — простой способ сказать авторам спасибо.");
+        }
+
+        void SetCompact(bool on)
+        {
+            if (cfg.Compact == on && cards.Compact == on) return;
+            cfg.Compact = on;
+            cards.Compact = on;
+            cards.Invalidate();
+            MarkCompactBtn();
+            SaveCfg();
+            Status(on ? "Компактный список — вернуть обычный можно той же кнопкой рядом с профилем." : "Обычный список.");
+        }
+
+        ToolTip compactTip;
+
+        void MarkCompactBtn()
+        {
+            if (compactBtn == null) return;
+            compactBtn.Icon = cfg.Compact ? "" : "";
+            compactBtn.Invalidate();
+            if (compactTip != null) compactTip.SetToolTip(compactBtn, cfg.Compact ? "Обычный список: карточки крупнее" : "Компактный список: карточки ниже — помещается больше программ");
+        }
+
+        // Звезда Старт-паку на GitHub.
+        void StarProject()
+        {
+            try { Core.ShellOpen(SelfUpdate.Page); }
+            catch (Exception ex) { Status("Не открылось: " + ex.Message + " — " + SelfUpdate.Page); return; }
+            Journal.Write("спасибо", "открыта страница Старт-пака на GitHub");
+            Status("Спасибо! На странице Старт-пака нажмите «Star» вверху справа — так проект увидит больше людей.");
+        }
+
+        // Щелчок по заголовку раздела: поднять, опустить, вернуть как было. Порядок разделов — это и порядок «Запустить всё».
+        void ShowSectionMenu(string section, Point at)
+        {
+            var order = Sections.Order.ToList();
+            int i = order.IndexOf(section);
+            if (i < 0) return;
+            var m = Menus.New();
+            ToolStripMenuItem up = Menus.Add(m.Items, "Поднять раздел «" + section + "» выше", Glyph.Up, delegate { MoveSection(section, -1); });
+            up.Enabled = i > 0;
+            ToolStripMenuItem down = Menus.Add(m.Items, "Опустить раздел «" + section + "» ниже", Glyph.Down, delegate { MoveSection(section, +1); });
+            down.Enabled = i < order.Count - 1;
+            m.Items.Add(new ToolStripSeparator());
+            ToolStripMenuItem reset = Menus.Add(m.Items, "Как было: обход → программы → VPN", Glyph.Reset, delegate { SetSectionOrder(Sections.Default.ToList()); });
+            reset.Enabled = !order.SequenceEqual(Sections.Default);
+            lastMenu = m;
+            m.Show(cards, at);
+        }
+
+        void MoveSection(string section, int dir)
+        {
+            var order = Sections.Order.ToList();
+            int i = order.IndexOf(section), j = i + dir;
+            if (i < 0 || j < 0 || j >= order.Count) return;
+            order[i] = order[j];
+            order[j] = section;
+            SetSectionOrder(order);
+        }
+
+        void SetSectionOrder(System.Collections.Generic.List<string> order)
+        {
+            cfg.SectionOrder = order.SequenceEqual(Sections.Default) ? null : order;
+            Sections.SetOrder(cfg.SectionOrder);
+            VpnCtl.SortLast(cfg);
+            cfg.StoreProfile();
+            SaveCfg();
+            SyncCards();
+            Journal.Write("список", "порядок разделов: " + string.Join(" → ", Sections.Order));
+            Status("Порядок разделов: " + string.Join(" → ", Sections.Order) + ". «Запустить всё» идёт в том же порядке" +
+                (Sections.Order[0] != Sections.Bypass ? " — обход блокировок лучше запускать первым, иначе программы стартуют без него." : "."));
         }
 
         void UpdateHealth()

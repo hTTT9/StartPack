@@ -44,6 +44,8 @@ namespace StartPack
         Callout autoTip;
         CardList cards;
         HealthPill health;
+        FlatBtn compactBtn;
+        StarButton starBtn;
         Toast toast;
         Action healthAction;
         System.Windows.Forms.Timer timer;
@@ -104,6 +106,7 @@ namespace StartPack
             cards.SectionGlyph = Sections.Glyph;
             cards.SectionNote = SectionNote;
             cards.LinkClick += OpenCredit;
+            cards.SectionClick += ShowSectionMenu;
             cards.BadgeOf = it => it.ViaBypass && Bypass.ProxyKind(it) != null;
             cards.Compact = cfg.Compact;
             btnStandard = new FlatBtn("Стандартный набор", BtnKind.Primary, Glyph.Star) { Visible = false };
@@ -195,6 +198,13 @@ namespace StartPack
             btnPing.Click += async delegate { await CheckNet(true); };
             new ToolTip().SetToolTip(btnPing, "Проверить связь с сервисами ещё раз");
             bar.Controls.Add(btnProfile);
+            compactBtn = new FlatBtn("", BtnKind.Ghost, cfg.Compact ? "" : "");
+            compactBtn.Fit();
+            compactBtn.Size = new Size(S(36), S(36));
+            compactBtn.Click += delegate { SetCompact(!cfg.Compact); };
+            compactTip = new ToolTip();
+            bar.Controls.Add(compactBtn);
+            MarkCompactBtn();
             bar.Controls.Add(btnPing);
             bar.Controls.Add(netBar);
             bar.Resize += delegate { LayoutBar(); };
@@ -235,7 +245,10 @@ namespace StartPack
             new ToolTip().SetToolTip(btnThanks, "Нравится Старт-пак? Поблагодарить автора");
             new ToolTip().SetToolTip(btnAdd, "Готовые пункты, программы из «Пуска» и запущенные. Можно и перетащить файл в окно");
             lblHint.Visible = false;
-            footer.Controls.AddRange(new Control[] { btnAdd, btnThanks, lblHint, lblCount, ovToggle, btnOvSettings, autoToggle });
+            starBtn = new StarButton("Звезда на GitHub");
+            starBtn.Click += delegate { StarProject(); };
+            new ToolTip().SetToolTip(starBtn, "Нравится Старт-пак? Поставьте звезду на GitHub — это бесплатно и помогает проекту найти новых людей.");
+            footer.Controls.AddRange(new Control[] { btnAdd, btnThanks, starBtn, lblHint, lblCount, ovToggle, btnOvSettings, autoToggle });
             footer.Resize += delegate { LayoutFooter(); };
 
             Controls.Add(body);
@@ -285,7 +298,9 @@ namespace StartPack
         void LayoutBar()
         {
             int w = netBar.NeededWidth();
-            netBar.Width = Math.Max(S(10), Math.Min(w + S(4), bar.Width - btnProfile.Right - S(40) - S(44)));
+            if (compactBtn != null) compactBtn.Location = new Point(btnProfile.Right + S(8), btnProfile.Top + (btnProfile.Height - compactBtn.Height) / 2);
+            int leftUsed = compactBtn != null ? compactBtn.Right : btnProfile.Right;
+            netBar.Width = Math.Max(S(10), Math.Min(w + S(4), bar.Width - leftUsed - S(40) - S(44)));
             netBar.Location = new Point(bar.Width - S(24) - netBar.Width, S(8));
             netBar.Invalidate();
             if (btnPing != null)
@@ -303,11 +318,12 @@ namespace StartPack
             btnAdd.Location = new Point(S(24), top(btnAdd));
             btnThanks.Visible = Core.HasDonate(cfg);
             btnThanks.Location = new Point(btnAdd.Right + S(8), top(btnThanks));
+            starBtn.Location = new Point((btnThanks.Visible ? btnThanks.Right : btnAdd.Right) + S(10), top(starBtn));
             autoToggle.Location = new Point(footer.Width - S(24) - autoToggle.Width, top(autoToggle));
             btnOvSettings.Location = new Point(autoToggle.Left - S(28) - btnOvSettings.Width, top(btnOvSettings));
             ovToggle.Location = new Point(btnOvSettings.Left - S(4) - ovToggle.Width, top(ovToggle));
             // счётчик — посередине свободного места между левой и правой группой
-            int leftEdge = (btnThanks.Visible ? btnThanks.Right : btnAdd.Right) + S(16), rightEdge = ovToggle.Left - S(16);
+            int leftEdge = starBtn.Right + S(16), rightEdge = ovToggle.Left - S(16);
             lblCount.Location = new Point(leftEdge + (rightEdge - leftEdge - lblCount.Width) / 2, top(lblCount));
             lblCount.Visible = rightEdge - leftEdge >= lblCount.Width;
             lblHint.Visible = false;
@@ -899,7 +915,7 @@ namespace StartPack
         void OpenSettings()
         {
             string request, file;
-            using (var f = new SettingsForm(cfg, () => { ApplyTheme(); SaveCfg(); }, () => { ApplyTray(); ApplyHotkey(); ApplyOverlay(); cards.Compact = cfg.Compact; cards.Invalidate(); SaveCfg(); }))
+            using (var f = new SettingsForm(cfg, () => { ApplyTheme(); SaveCfg(); }, () => { ApplyTray(); ApplyHotkey(); ApplyOverlay(); cards.Compact = cfg.Compact; cards.Invalidate(); MarkCompactBtn(); SaveCfg(); }))
             {
                 f.ShowDialog(this);
                 request = f.Request;

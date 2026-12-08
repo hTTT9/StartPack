@@ -173,6 +173,7 @@ namespace StartPack
         public bool NetCheck { get; set; }       // проверять связь после запуска
         public bool Overlay { get; set; }        // маленький оверлей поверх окон
         public bool Compact { get; set; }        // компактный список: ниже карточки
+        public List<string> SectionOrder { get; set; }   // порядок разделов; null — обход → программы → VPN
         public int OverlayOpacity { get; set; }  // 20…100 %
         public bool OverlayClickThrough { get; set; }
         public int OverlayX { get; set; }
@@ -337,6 +338,7 @@ namespace StartPack
             if (string.IsNullOrEmpty(c.Theme)) c.Theme = "dark";
             if (string.IsNullOrEmpty(c.OverlayShow)) c.OverlayShow = "enabled";
             if (c.OverlayScale <= 0) c.OverlayScale = 100;
+            Sections.SetOrder(c.SectionOrder);
             if (c.Version < ConfigVersion) Migrate(c);
             c.EnsureProfiles();
             Repair(c);

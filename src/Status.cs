@@ -56,6 +56,46 @@ namespace StartPack
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover = false; Invalidate(); }
     }
 
+    // Заметная кнопка «★ Звезда на GitHub»: жёлтая звезда на тёплой подложке.
+    public class StarButton : Control
+    {
+        bool hover;
+        float sc = 1f;
+
+        int S(int v) { return (int)Math.Round(v * sc); }
+
+        public StarButton(string text)
+        {
+            Text = text;
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) sc = g.DpiX / 96f;
+            Cursor = Cursors.Hand;
+            Size = new Size(TextRenderer.MeasureText(text, Fonts.Semi(9.5f), Size.Empty, TextFormatFlags.NoPadding).Width + S(52), S(36));
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Theme t = Theme.Current;
+            Graphics g = e.Graphics;
+            g.Clear(Parent != null ? Parent.BackColor : t.Bg);
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            Color star = Color.FromArgb(245, 180, 0);
+            var r = new Rectangle(0, 0, Width - 1, Height - 1);
+            Gfx.Fill(g, r, S(10), Gfx.Mix(t.SurfaceAlt, star, hover ? 0.26f : 0.14f));
+            Gfx.Stroke(g, new RectangleF(0.5f, 0.5f, Width - 2, Height - 2), S(10), Gfx.Mix(t.Border, star, 0.45f), 1f);
+            // залитая звезда — «★», не контур
+            using (var b = new SolidBrush(star))
+            using (var f = new Font("Segoe UI Symbol", 12f * (96f / 96f), FontStyle.Regular))
+            using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                g.DrawString("★", f, b, new RectangleF(S(6), 0, S(26), Height), sf);
+            Gfx.Text(g, Text, Fonts.Semi(9.5f), new Rectangle(S(34), 0, Width - S(40), Height), t.Text,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hover = true; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover = false; Invalidate(); }
+    }
+
     // Вкладка слева в настройках: значок и название; выбранная — подсвечена и с полоской акцента.
     public class NavItem : Control
     {

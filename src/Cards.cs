@@ -36,6 +36,7 @@ namespace StartPack
         public event Action<Item, Point> MenuClick;
         public event Action<Item, string> ChipClick;
         public event Action<Item> LinkClick;
+        public event Action<string, Point> SectionClick;   // щелчок по заголовку раздела — поменять разделы местами
         public Func<string, string> SectionGlyph;   // значок раздела
         public Func<string, string> SectionNote;    // «работает 2 из 3»
         public event Action<int, int> Reorder;
@@ -219,7 +220,8 @@ namespace StartPack
                         TextFormatFlags.Bottom | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
                     hx += S(22);
                 }
-                Gfx.Text(g, caption, hf, new Rectangle(hx, hr.Y, hr.Right - hx, hr.Height), t.TextDim, TextFormatFlags.Bottom | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+                bool hh = hoverPart == "section:" + h.Value;
+                Gfx.Text(g, caption, hf, new Rectangle(hx, hr.Y, hr.Right - hx, hr.Height), hh ? t.Text : t.TextDim, TextFormatFlags.Bottom | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
                 int lineX = hx + hs.Width + S(12);
                 string note = SectionNote != null ? SectionNote(h.Value) : null;
                 if (!string.IsNullOrEmpty(note))
@@ -386,6 +388,12 @@ namespace StartPack
         void HitTest(Point p, out Item item, out string part, out int index)
         {
             item = null; part = null; index = -1;
+            Relayout();
+            foreach (var h in heads)
+            {
+                int hy = h.Key - scroll;
+                if (p.Y >= hy && p.Y < hy + HeaderH - Gap / 2) { part = "section:" + h.Value; return; }
+            }
             for (int i = 0; i < Items.Count; i++)
             {
                 CardInfo ci = Describe != null ? Describe(Items[i]) : new CardInfo();
@@ -408,6 +416,8 @@ namespace StartPack
 
         string TipFor(Item it, string part)
         {
+            if (part != null && part.StartsWith("section:"))
+                return "Нажмите, чтобы поднять или опустить раздел.\nПорядок разделов — это и порядок «Запустить всё».";
             if (it == null) return null;
             switch (part)
             {
@@ -422,8 +432,9 @@ namespace StartPack
                     return lc != null ? lc.LinkTip : null;
                 case "badge": return "Обновить до новой версии";
                 case "body":
+                    // путь к файлу не показываем — только если на карточке есть что объяснить (ошибка, старый драйвер…)
                     CardInfo ci = Describe != null ? Describe(it) : null;
-                    return (ci != null && ci.Tip != null ? ci.Tip : it.Path) + "\n\nЩёлкните по карточке и двигайте её стрелками ↑ ↓ (или перетащите мышью).";
+                    return ci != null ? ci.Tip : null;
             }
             return null;
         }
@@ -494,6 +505,14 @@ namespace StartPack
                 if (from >= 0 && to >= 0 && to != from && to != from + 1 && Reorder != null)
                     Reorder(from, to > from ? to - 1 : to);
                 Invalidate();
+                return;
+            }
+            if (e.Button == MouseButtons.Left && downItem == null && downPart != null && downPart.StartsWith("section:"))
+            {
+                Item hi; string hp; int hix;
+                HitTest(e.Location, out hi, out hp, out hix);
+                if (hp == downPart && SectionClick != null) SectionClick(hp.Substring(8), e.Location);
+                downPart = null;
                 return;
             }
             if (e.Button != MouseButtons.Left || downItem == null) { downItem = null; return; }

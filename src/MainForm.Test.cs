@@ -277,6 +277,32 @@ namespace StartPack
                 Log((ordered ? "ок  " : "ОШИБКА ") + "карточки идут по разделам: обход → программы → VPN");
                 UpdateHealth();
                 Log("плашка состояния: «" + health.Text + "»");
+                // внутри раздела порядок человека: Happ можно поставить выше WARP, и он там останется
+                {
+                    Core.Frozen = true;
+                    var before = cfg.Items.ToList();
+                    Item warp = cfg.Items.FirstOrDefault(x => x.Special == "warp"), happ = cfg.Items.FirstOrDefault(x => x.Special == "happ");
+                    if (warp != null && happ != null)
+                    {
+                        int wi = cfg.Items.IndexOf(warp), hi = cfg.Items.IndexOf(happ);
+                        Item a = cfg.Items[Math.Max(wi, hi)];
+                        cfg.Items.RemoveAt(Math.Max(wi, hi));
+                        cfg.Items.Insert(Math.Min(wi, hi), a);
+                        SyncCards();
+                        bool kept = cfg.Items.IndexOf(a) == Math.Min(wi, hi);
+                        Log((kept ? "ок  " : "ОШИБКА ") + "в разделе VPN «" + a.Name + "» переставлен выше и остался там после раскладки по разделам");
+                    }
+                    // порядок разделов: VPN выше программ
+                    SetSectionOrder(new List<string> { Sections.Bypass, Sections.Vpn, Sections.Apps });
+                    string got = string.Join(" → ", cfg.Items.Select(Sections.Of).Distinct());
+                    Log((got == Sections.Bypass + " → " + Sections.Vpn + " → " + Sections.Apps ? "ок  " : "ОШИБКА ") + "разделы переставлены: " + got);
+                    Snap(this, testLog + ".sections-swapped.png");
+                    SetSectionOrder(Sections.Default.ToList());
+                    cfg.Items = before;
+                    SyncCards();
+                    Core.Frozen = false;
+                    Log((cfg.SectionOrder == null ? "ок  " : "ОШИБКА ") + "порядок разделов вернулся «как было»");
+                }
                 string startTheme = Theme.Current.Dark ? "dark" : "light";
                 foreach (string th in new[] { startTheme, startTheme == "dark" ? "light" : "dark" })
                 {
