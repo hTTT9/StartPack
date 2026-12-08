@@ -30,3 +30,60 @@ jobs:
             out/StartPack.exe
             out/StartPack-*.zip
             out/SHA256SUMS.txt
+
+  # Самопроверка Старт-пака на чистой Windows: типы карточек, zapret 2.0, качество стратегий,
+  # подсказки «Почему не работает?», окна (снимки — в артефакте selftest).
+  selftest:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Собрать StartPack.exe
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File build.ps1
+
+      - name: Положить свежий zapret на рабочий стол (как у людей)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $h = @{ 'User-Agent' = 'startpack-ci'; Authorization = "Bearer $env:GH_TOKEN" }
+          $r = Invoke-RestMethod https://api.github.com/repos/Flowseal/zapret-discord-youtube/releases/latest -Headers $h
+          $zip = $r.assets | Where-Object name -like '*.zip' | Select-Object -First 1
+          $desk = [Environment]::GetFolderPath('Desktop')
+          New-Item -ItemType Directory -Force $desk | Out-Null
+          Invoke-WebRequest $zip.browser_download_url -OutFile zapret.zip
+          Expand-Archive zapret.zip -DestinationPath $desk -Force
+          Get-ChildItem $desk
+
+      - name: Самопроверка
+        shell: pwsh
+        env:
+          STARTPACK_GITHUB_TOKEN: ${{ github.token }}
+          STARTPACK_TEST_KINDS: '1'
+          STARTPACK_TEST_QUALITY: '1'
+          STARTPACK_TEST_DIAG: '1'
+          STARTPACK_TEST_DIALOGS: '1'
+          STARTPACK_TEST_NOCHECK: '1'
+        run: |
+          $log = Join-Path $pwd 'out\selftest.log'
+          $p = Start-Process -FilePath out\StartPack.exe -ArgumentList '/test', "`"$log`"" -PassThru
+          $hung = -not $p.WaitForExit(300000)
+          if ($hung) { $p.Kill() }
+          $t = @(if (Test-Path $log) { Get-Content $log -Encoding UTF8 })
+          $t
+          $problems = @()
+          if ($hung) { $problems += 'самопроверка зависла (5 минут)' }
+          foreach ($need in '=== итог: ошибок 0', '=== конец теста', 'подсказки: ошибок 0',
+                            'zapret 2.0: папка узнаётся = True, тип по файлу = zapret',
+                            'замер: general (ALT).bat — YouTube 51 мс') {
+            if (-not ($t | Where-Object { $_.Contains($need) })) { $problems += "нет строки «$need»" }
+          }
+          $t | Where-Object { $_ -match 'Exception|ОШИБКА' } | ForEach-Object { $problems += $_ }
+          if ($problems.Count -gt 0) { $problems | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selftest
+          path: out/selftest.log*

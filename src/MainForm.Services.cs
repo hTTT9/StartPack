@@ -68,6 +68,7 @@ namespace StartPack
                     FillStrategies(m.Items, it);
                     m.Items.Add(new ToolStripSeparator());
                     Menus.Add(m.Items, "Подобрать тестом", null, async delegate { await ZapretTest(it); });
+                    AddYoutubeWsMenu(m.Items, it);
                     lastMenu = m;
                     m.Show(cards, cards.PointToClient(Cursor.Position));
                     break;

@@ -30,6 +30,8 @@ jobs:
 
       - name: Проверить zapret ${{ matrix.source }}
         shell: pwsh
+        env:
+          STARTPACK_GITHUB_TOKEN: ${{ github.token }}
         run: |
           $log = Join-Path $pwd 'zapret-check-${{ matrix.source }}.log'
           $p = Start-Process -FilePath out\StartPack.exe -ArgumentList '/zapretcheck', '${{ matrix.source }}', "`"$log`"", '/live' -Wait -PassThru

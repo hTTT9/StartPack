@@ -531,6 +531,9 @@ namespace StartPack
             if (it.UpdateKind == "zapret" && exists && !it.Busy)
             {
                 ci.Chips.Add(new KeyValuePair<string, string>("strategy", "Стратегия: " + ZapretCtl.Pretty(ZapretCtl.Current(it))));
+                ZapretCtl.WsInfo ws = demo ? null : ZapretCtl.YoutubeWs(it);
+                if (ws != null && !ws.Current.Equals(ws.Default, StringComparison.OrdinalIgnoreCase))
+                    detail.Add("YouTube WS: " + ZapretCtl.WsLabel(ws.Current));
                 var foreign = ZapretCtl.Foreign(ZapretCtl.Dir(it));
                 if (foreign.Count > 0 && !demo)
                 {
@@ -598,6 +601,7 @@ namespace StartPack
                 var sdd = strat.DropDown as ToolStripDropDownMenu;
                 if (sdd != null) { sdd.ShowCheckMargin = true; sdd.ShowImageMargin = true; }
                 Menus.Add(m.Items, "Подобрать стратегию тестом", "", async delegate { await ZapretTest(it); });
+                AddYoutubeWsMenu(m.Items, it);
             }
 
             if (VpnCtl.IsVpn(it))
@@ -691,6 +695,46 @@ namespace StartPack
             }
             ToolStrip owner = items.Count > 0 ? items[0].Owner : null;
             if (owner != null) owner.ShowItemToolTips = true;
+        }
+
+        // Подменю «YouTube WS» (zapret 2.0+). Нет такой настройки в этой версии — ничего не добавляем.
+        void AddYoutubeWsMenu(ToolStripItemCollection items, Item it)
+        {
+            ZapretCtl.WsInfo w = ZapretCtl.YoutubeWs(it);
+            if (w == null) return;
+            ToolStripMenuItem sub = Menus.Add(items, "YouTube WS: " + ZapretCtl.WsLabel(w.Current), "", null);
+            sub.ToolTipText = "Отдельная настройка для загрузки видео с YouTube. Помогает, если видео не грузятся или грузятся рывками, но может замедлить загрузку.";
+            var dd = sub.DropDown as ToolStripDropDownMenu;
+            if (dd != null) { dd.ShowCheckMargin = true; dd.ShowImageMargin = false; dd.ShowItemToolTips = true; }
+            foreach (string mode in w.Modes)
+            {
+                string md = mode;
+                var mi = new ToolStripMenuItem(ZapretCtl.WsLabel(mode) + (mode == w.Default ? " (по умолчанию)" : ""))
+                {
+                    Checked = mode.Equals(w.Current, StringComparison.OrdinalIgnoreCase), Padding = new Padding(2, 3, 2, 3),
+                    ToolTipText = mode == "disabled" ? "Видео грузится как обычно, без этой настройки." : "Режим «" + mode + "» из zapret."
+                };
+                mi.Click += async delegate { await ZapretSetWs(it, md); };
+                sub.DropDownItems.Add(mi);
+            }
+        }
+
+        async Task ZapretSetWs(Item it, string mode)
+        {
+            ZapretCtl.WsInfo w = ZapretCtl.YoutubeWs(it);
+            if (w == null || mode.Equals(w.Current, StringComparison.OrdinalIgnoreCase)) return;
+            try { ZapretCtl.SetYoutubeWs(it, mode); }
+            catch (Exception ex) { Status("Не получилось сохранить YouTube WS: " + ex.Message); return; }
+            Journal.Write("zapret", "YouTube WS → " + mode);
+            string label = ZapretCtl.WsLabel(mode);
+            if (Core.ZapretRunning())
+            {
+                if (Ask("Перезапустить zapret?", "YouTube WS: «" + label + "». Перезапустить zapret, чтобы настройка заработала? Windows попросит права администратора.", "Перезапустить", "Позже"))
+                    await ZapretRestart(it);
+                else Status("YouTube WS «" + label + "» включится при следующем запуске zapret.");
+            }
+            else Status("YouTube WS «" + label + "» — включится при следующем запуске zapret.");
+            RefreshState();
         }
 
         static Bitmap QualityDot(Color c)

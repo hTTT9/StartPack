@@ -42,7 +42,8 @@ namespace StartPack
             }
             Log("трей: " + (tray != null ? "значок есть, состояние " + trayState + ", подсказка «" + tray.Text + "»" : "нет"));
             foreach (Item z in cfg.Items.Where(i => i.UpdateKind == "zapret"))
-                Log("zapret: стратегия " + ZapretCtl.Pretty(ZapretCtl.Current(z)) + ", всего стратегий " + ZapretCtl.Strategies(z).Count + ", тест есть: " + System.IO.File.Exists(ZapretCtl.TestScript(z) ?? ""));
+                Log("zapret: стратегия " + ZapretCtl.Pretty(ZapretCtl.Current(z)) + ", всего стратегий " + ZapretCtl.Strategies(z).Count + ", тест есть: " + System.IO.File.Exists(ZapretCtl.TestScript(z) ?? "") +
+                    ", YouTube WS: " + (ZapretCtl.YoutubeWs(z) == null ? "нет в этой версии" : ZapretCtl.YoutubeWs(z).Current + " (по умолчанию " + ZapretCtl.YoutubeWs(z).Default + ", режимы " + string.Join("/", ZapretCtl.YoutubeWs(z).Modes) + ")"));
             Log("уборка нашла: " + string.Join(" | ", Cleanup.Scan(cfg).Select(c => c.Title + " — " + c.Hint)));
             var swz = Stopwatch.StartNew();
             Detect.ForgetZapret();
@@ -613,6 +614,9 @@ namespace StartPack
                 await Task.Delay(1500);
                 Log("сигнал «показать окно» от второго запуска: окно видно = " + Visible);
             }
+            int errs = 0;
+            try { errs = System.IO.File.ReadAllLines(testLog).Count(l => l.Contains("ОШИБКА")); } catch { }
+            Log("=== итог: ошибок " + errs);
             Log("=== конец теста");
             exiting = true;
             Close();

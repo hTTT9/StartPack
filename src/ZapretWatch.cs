@@ -83,6 +83,7 @@ namespace StartPack
             using (WebClient wc = Core.NewClient())
             {
                 wc.Headers[HttpRequestHeader.Accept] = "application/vnd.github+json";
+                Core.ApiToken(wc);
                 string s = wc.DownloadString("https://api.github.com/repos/" + Repo + "/releases/tags/" + Uri.EscapeDataString(tag));
                 var d = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(s);
                 var r = new Release { Tag = Convert.ToString(d["tag_name"]) };
@@ -174,6 +175,28 @@ namespace StartPack
                "свои списки переносятся в новую версию");
             Ok(!Directory.Exists(Path.Combine(newDir, "utils")) || File.Exists(Path.Combine(newDir, "utils", "game_filter.enabled")),
                "флажки настроек (игровой фильтр и др.) переносятся");
+
+            // 6. YouTube WS (с 2.0): Старт-пак читает режимы из service.bat и пишет «mode=…» в utils\youtube_ws.enabled
+            if (svc.IndexOf("youtube_ws", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                ZapretCtl.WsInfo w = ZapretCtl.YoutubeWs(newDir);
+                Ok(w != null && w.Modes.Contains("disabled") && w.Modes.Contains(w.Default), "Старт-пак понимает настройку YouTube WS",
+                    w == null ? "режимы не нашлись" : "режимы: " + string.Join(", ", w.Modes) + ", по умолчанию " + w.Default + ", файл " + Path.GetFileName(w.File));
+                Ok(svc.Contains("mode=[a-z][a-z0-9-]*") && svc.Contains("echo mode=%YoutubeWSMode%"), "service.bat хранит YouTube WS строкой «mode=…»");
+                if (w != null)
+                {
+                    string other = w.Modes.FirstOrDefault(m => m != w.Current && m != "disabled") ?? "disabled";
+                    ZapretCtl.SetYoutubeWs(newDir, other);
+                    ZapretCtl.WsInfo back = ZapretCtl.YoutubeWs(newDir);
+                    Ok(back != null && back.Current == other, "переключение YouTube WS сохраняется", other);
+                    ZapretCtl.SetYoutubeWs(oldDir, "disabled");
+                    File.Delete(Path.Combine(newDir, "utils", Path.GetFileName(w.File)));
+                    Core.MigrateZapret(oldDir, newDir);
+                    ZapretCtl.WsInfo moved = ZapretCtl.YoutubeWs(newDir);
+                    Ok(moved != null && moved.Current == "disabled", "выбранный YouTube WS переносится при обновлении");
+                }
+            }
+            else Note("настройки YouTube WS в этой версии нет");
 
             if (live) LiveRun(dir, main);
         }

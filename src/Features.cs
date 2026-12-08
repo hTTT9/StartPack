@@ -422,6 +422,68 @@ namespace StartPack
 
         public static string Current(Item it) { return Core.SafeFileName(Core.Expand(it.Path)); }
 
+        // --- YouTube WS (zapret 2.0+): отдельный профиль для загрузки видео с googlevideo.com.
+        // Режимы, режим по умолчанию и файл берём из service.bat: новый режим у Flowseal появится в меню сам.
+
+        public class WsInfo
+        {
+            public List<string> Modes = new List<string>();
+            public string Default = "", Current = "", File = "";
+        }
+
+        public static WsInfo YoutubeWs(Item it) { return YoutubeWs(Dir(it)); }
+
+        public static WsInfo YoutubeWs(string dir)
+        {
+            try
+            {
+                string svc = Path.Combine(dir ?? "", "service.bat");
+                if (!File.Exists(svc)) return null;
+                string t = File.ReadAllText(svc);
+                var info = new WsInfo();
+                foreach (Match m in Regex.Matches(t, @"call\s+:youtube_ws_mode\s+([a-z][a-z0-9-]*)", RegexOptions.IgnoreCase))
+                    if (!info.Modes.Contains(m.Groups[1].Value)) info.Modes.Add(m.Groups[1].Value);
+                if (info.Modes.Count < 2) return null;   // до 2.0 такой настройки нет
+                Match f = Regex.Match(t, @"YoutubeWSFile=%~dp0([^""\r\n]+)");
+                info.File = Path.Combine(dir, f.Success ? f.Groups[1].Value : @"utils\youtube_ws.enabled");
+                Match d = Regex.Match(t, @"if not exist ""%YoutubeWSFile%"" set ""YoutubeWSRequestedMode=([a-z][a-z0-9-]*)""", RegexOptions.IgnoreCase);
+                info.Default = d.Success ? d.Groups[1].Value : info.Modes.FirstOrDefault(x => x != "disabled") ?? "disabled";
+                string cur = null;
+                if (File.Exists(info.File))
+                {
+                    foreach (string line in File.ReadAllLines(info.File))
+                    {
+                        Match m = Regex.Match(line.Trim(), @"^mode=([a-z][a-z0-9-]*)$", RegexOptions.IgnoreCase);
+                        if (m.Success) { cur = m.Groups[1].Value; break; }
+                    }
+                    // как в service.bat: неизвестный режим или пустой файл — «выключен»
+                    if (cur == null || !info.Modes.Contains(cur, StringComparer.OrdinalIgnoreCase)) cur = "disabled";
+                }
+                info.Current = cur ?? info.Default;
+                return info;
+            }
+            catch { return null; }
+        }
+
+        // Записать так же, как service.bat: одна строка «mode=…».
+        public static void SetYoutubeWs(Item it, string mode) { SetYoutubeWs(Dir(it), mode); }
+
+        public static void SetYoutubeWs(string dir, string mode)
+        {
+            WsInfo w = YoutubeWs(dir);
+            if (w == null) throw new InvalidOperationException("в этой версии zapret нет настройки YouTube WS");
+            Directory.CreateDirectory(Path.GetDirectoryName(w.File));
+            File.WriteAllText(w.File, "mode=" + mode + "\r\n", new UTF8Encoding(false));
+        }
+
+        public static string WsLabel(string mode)
+        {
+            if (string.IsNullOrEmpty(mode)) return "";
+            if (mode.Equals("disabled", StringComparison.OrdinalIgnoreCase)) return "выключен";
+            string n = mode.StartsWith("ws-", StringComparison.OrdinalIgnoreCase) ? mode.Substring(3) : mode;
+            return n.Replace('-', ' ').ToUpperInvariant();
+        }
+
         // Остановить zapret (winws/winws2 работает с правами администратора — Windows спросит разрешение).
         public static void Stop()
         {

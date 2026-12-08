@@ -1094,11 +1094,20 @@ namespace StartPack
             return wc;
         }
 
+        // Проверки на серверах GitHub (сторож zapret, самопроверка) ходят в API с ключом GitHub Actions:
+        // без него общий адрес сервера быстро упирается в лимит запросов. У людей переменной нет — ничего не меняется.
+        public static void ApiToken(WebClient wc)
+        {
+            string tok = Environment.GetEnvironmentVariable("STARTPACK_GITHUB_TOKEN");
+            if (!string.IsNullOrEmpty(tok)) wc.Headers[HttpRequestHeader.Authorization] = "Bearer " + tok;
+        }
+
         public static async Task<Release> LatestRelease(string repo)
         {
             using (WebClient wc = NewClient())
             {
                 wc.Headers[HttpRequestHeader.Accept] = "application/vnd.github+json";
+                ApiToken(wc);
                 string s = await wc.DownloadStringTaskAsync("https://api.github.com/repos/" + repo.Trim().Trim('/') + "/releases/latest");
                 var d = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(s);
                 var r = new Release { Tag = Convert.ToString(d["tag_name"]) };
