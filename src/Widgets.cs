@@ -79,7 +79,10 @@ namespace StartPack
             {
                 NetTarget t = Targets[i];
                 Rectangle r = pills[i];
-                Gfx.Fill(g, r, r.Height / 2f, i == hover ? th.SurfaceAlt : th.Surface);
+                Color pillBg = i == hover ? th.SurfaceAlt : th.Surface;
+                if (t.State == "ok") pillBg = Gfx.Mix(pillBg, th.Green, 0.10f);
+                else if (t.State == "fail") pillBg = Gfx.Mix(pillBg, th.Red, 0.12f);
+                Gfx.Fill(g, r, r.Height / 2f, pillBg);
                 Gfx.Stroke(g, new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), r.Height / 2f, th.Border, 1f);
                 Color dot = t.State == "ok" ? th.Green : t.State == "fail" ? th.Red : t.State == "checking" ? th.Blue : th.TextFaint;
                 // точка и надпись — по центру таблетки (ширина у таблетки постоянная)

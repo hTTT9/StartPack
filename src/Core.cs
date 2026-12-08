@@ -358,7 +358,9 @@ namespace StartPack
                 // Один раз: если человек уберёт карточку, она не вернётся.
                 Item b = Templates.Make("byedpi", Bypass.Installed ? Bypass.Exe : null);
                 b.Enabled = false;
-                int z = c.Items.FindIndex(i => i.UpdateKind == "zapret" || KindFromPath(i.Path) == "zapret");
+                // в конец раздела «Обход блокировок» (после zapret и TG WS Proxy); тип карточек ещё не починен — узнаём и по файлу
+                int z = c.Items.FindLastIndex(i => i.UpdateKind == "zapret" || (i.Repo ?? "").Equals("Flowseal/tg-ws-proxy", StringComparison.OrdinalIgnoreCase) ||
+                                                   KindFromPath(i.Path) == "zapret" || KindFromPath(i.Path) == "tgws");
                 c.Items.Insert(z >= 0 ? z + 1 : 0, b);
                 Journal.Write("список", "добавлен обход для выбранных программ (ByeDPI, выключен)" + (Bypass.Installed ? "" : ", не установлен"));
             }
@@ -1676,7 +1678,7 @@ namespace StartPack
             return null;
         }
 
-        public static readonly string[] StandardKinds = { "zapret", "byedpi", "tgws", "spotify", "telegram", "discord", "warp", "happ", "incy", "koala" };
+        public static readonly string[] StandardKinds = { "zapret", "tgws", "byedpi", "spotify", "telegram", "discord", "warp", "happ", "incy", "koala" };
 
         // Стандартный набор: все известные программы. Найденные на ПК — с путём, остальные — заготовки «не установлена».
         // VPN всегда выключены (в «Запустить всё» не входят): какой из них нужен, человек включает сам.

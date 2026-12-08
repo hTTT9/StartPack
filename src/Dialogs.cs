@@ -746,10 +746,10 @@ namespace StartPack
             selfBtn = new FlatBtn("Проверить обновления", BtnKind.Secondary, Glyph.Refresh) { Compact = true, Margin = new Padding(0, 0, S(8), 0) };
             MarkSelfBtn();
             selfBtn.Click += async delegate { await SelfBtnClick(); };
-            var gh = new FlatBtn("Проект на GitHub", BtnKind.Secondary, Glyph.Web) { Compact = true, Margin = new Padding(0) };
+            var gh = new FlatBtn("Звезда на GitHub", BtnKind.Secondary, Glyph.Star) { Compact = true, Margin = new Padding(0) };
             gh.Fit();
             gh.Click += delegate { try { Core.ShellOpen(SelfUpdate.Page); } catch { } };
-            new ToolTip().SetToolTip(gh, SelfUpdate.Page);
+            new ToolTip().SetToolTip(gh, "Страница Старт-пака на GitHub. Нравится программа — поставьте звезду ⭐: так проект увидит больше людей.\n" + SelfUpdate.Page);
             updRow.Controls.Add(selfBtn);
             updRow.Controls.Add(gh);
             t.Controls.Add(updRow);

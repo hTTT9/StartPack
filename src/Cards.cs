@@ -22,6 +22,7 @@ namespace StartPack
         public bool Running;                 // работает — кнопка «Остановить»/«Закрыть», иначе «Запустить»
         public string Action;                // надпись на кнопке; null — кнопки нет (например, программа не установлена)
         public bool ActionDisabled;          // занята (идёт запуск, загрузка) — кнопка видна, но не нажимается
+        public string Link, LinkTip;         // страница проекта на GitHub — маленькая кнопка-звёздочка
     }
 
     public class CardList : Control
@@ -34,6 +35,9 @@ namespace StartPack
         public event Action<Item> ToggleClick, RunClick, StopClick, BadgeClick, Activate;
         public event Action<Item, Point> MenuClick;
         public event Action<Item, string> ChipClick;
+        public event Action<Item> LinkClick;
+        public Func<string, string> SectionGlyph;   // значок раздела
+        public Func<string, string> SectionNote;    // «работает 2 из 3»
         public event Action<int, int> Reorder;
         public Item Selected;                // выделенная карточка: ↑ ↓ двигают её по списку
         public Func<Item, string> SectionOf;  // заголовок раздела (null — без разделов)
@@ -112,7 +116,7 @@ namespace StartPack
 
         class Geo
         {
-            public Rectangle Card, Toggle, Icon, Run, Menu, Badge, Text;
+            public Rectangle Card, Toggle, Icon, Run, Menu, Badge, Text, Link;
             public List<KeyValuePair<string, Rectangle>> Chips = new List<KeyValuePair<string, Rectangle>>();
         }
 
@@ -128,6 +132,11 @@ namespace StartPack
             int x = g.Card.Right - S(12);
             int mb = Compact ? S(30) : S(34);
             g.Menu = new Rectangle(x - mb, cy - mb / 2, mb, mb); x = g.Menu.X - S(6);
+            if (!string.IsNullOrEmpty(ci.Link))
+            {
+                g.Link = new Rectangle(x - mb, cy - mb / 2, mb, mb);
+                x = g.Link.X - S(4);
+            }
             if (ci.Action != null)
             {
                 g.Run = new Rectangle(x - ActionW, cy - Ctl / 2, ActionW, Ctl);
@@ -202,9 +211,26 @@ namespace StartPack
                 string caption = h.Value.ToUpperInvariant();
                 var hr = new Rectangle(S(4), hy, listW - S(8), HeaderH - Gap / 2);
                 Size hs = TextRenderer.MeasureText(caption, hf, Size.Empty, TextFormatFlags.NoPadding);
-                Gfx.Text(g, caption, hf, hr, t.TextDim, TextFormatFlags.Bottom | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+                int hx = hr.X;
+                string hg = SectionGlyph != null ? SectionGlyph(h.Value) : null;
+                if (!string.IsNullOrEmpty(hg))
+                {
+                    Gfx.Text(g, hg, Fonts.Icons(Compact ? 9f : 10f), new Rectangle(hx, hr.Bottom - hs.Height - S(2), S(18), hs.Height + S(2)), t.Accent,
+                        TextFormatFlags.Bottom | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+                    hx += S(22);
+                }
+                Gfx.Text(g, caption, hf, new Rectangle(hx, hr.Y, hr.Right - hx, hr.Height), t.TextDim, TextFormatFlags.Bottom | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+                int lineX = hx + hs.Width + S(12);
+                string note = SectionNote != null ? SectionNote(h.Value) : null;
+                if (!string.IsNullOrEmpty(note))
+                {
+                    Font nf2 = Fonts.Ui(Compact ? 8.5f : 9f);
+                    int nw = TextRenderer.MeasureText(note, nf2, Size.Empty, TextFormatFlags.NoPadding).Width;
+                    Gfx.Text(g, note, nf2, new Rectangle(lineX, hr.Y, nw + S(4), hr.Height), t.TextFaint, TextFormatFlags.Bottom | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+                    lineX += nw + S(12);
+                }
                 using (var pen = new Pen(t.Border, 1f))
-                    g.DrawLine(pen, hr.X + hs.Width + S(12), hr.Bottom - hs.Height / 2, hr.Right, hr.Bottom - hs.Height / 2);
+                    g.DrawLine(pen, lineX, hr.Bottom - hs.Height / 2, hr.Right, hr.Bottom - hs.Height / 2);
             }
 
             for (int i = 0; i < Items.Count; i++)
@@ -217,8 +243,15 @@ namespace StartPack
                 bool isDragged = dragging && dragFrom == i;
 
                 Color cardBg = hov ? t.SurfaceHover : t.Surface;
+                if (ci.Running && !ci.Off) cardBg = Gfx.Mix(cardBg, t.Green, t.Dark ? 0.045f : 0.05f);   // работает — чуть зеленее
                 int rad = Compact ? S(10) : S(12);
                 Gfx.Fill(g, geo.Card, rad, cardBg);
+                // полоска состояния слева: цвет точки (работает, ошибка, остановлена)
+                if (!ci.Off)
+                {
+                    int sh = geo.Card.Height - (Compact ? S(22) : S(30));
+                    Gfx.Fill(g, new RectangleF(geo.Card.X + S(2), geo.Card.Y + (geo.Card.Height - sh) / 2f, S(3), sh), S(2), ci.Dot);
+                }
                 Gfx.Stroke(g, new RectangleF(geo.Card.X + 0.5f, geo.Card.Y + 0.5f, geo.Card.Width - 1, geo.Card.Height - 1), rad,
                     isDragged ? t.Accent : t.Border, isDragged ? 1.5f * sc : 1f);
 
@@ -292,6 +325,7 @@ namespace StartPack
 
                 // ▶ и ⋯
                 if (ci.Action != null) DrawAction(g, geo.Run, ci, hov && hoverPart == "run");
+                if (!geo.Link.IsEmpty) DrawIconBtn(g, geo.Link, Glyph.Star, hov && hoverPart == "link", t.Amber);
                 DrawIconBtn(g, geo.Menu, Glyph.More, hov && hoverPart == "menu", t.Text);
                 if (Selected == it && Focused)
                     Gfx.Stroke(g, new RectangleF(geo.Card.X + 1, geo.Card.Y + 1, geo.Card.Width - 2, geo.Card.Height - 2), rad, t.Blue, 1.6f * sc);
@@ -361,6 +395,7 @@ namespace StartPack
                 if (Rectangle.Inflate(geo.Toggle, S(6), S(10)).Contains(p)) part = "toggle";
                 else if (!geo.Run.IsEmpty && geo.Run.Contains(p)) part = "run";
                 else if (geo.Menu.Contains(p)) part = "menu";
+                else if (!geo.Link.IsEmpty && geo.Link.Contains(p)) part = "link";
                 else if (!geo.Badge.IsEmpty && geo.Badge.Contains(p)) part = "badge";
                 else
                 {
@@ -382,6 +417,9 @@ namespace StartPack
                     if (rc == null || !rc.Running) return "Запустить только эту программу";
                     return VpnCtl.IsVpn(it) ? "Закрыть полностью (сначала отключит VPN)" : rc.Action + " программу";
                 case "menu": return "Ещё: изменить, обновить, порядок…";
+                case "link":
+                    CardInfo lc = Describe != null ? Describe(it) : null;
+                    return lc != null ? lc.LinkTip : null;
                 case "badge": return "Обновить до новой версии";
                 case "body":
                     CardInfo ci = Describe != null ? Describe(it) : null;
@@ -474,6 +512,7 @@ namespace StartPack
             }
             else if (part == "body") { Selected = it; Invalidate(); }
             else if (part == "menu" && MenuClick != null) MenuClick(it, new Point(e.X, e.Y));
+            else if (part == "link" && LinkClick != null) LinkClick(it);
             else if (part == "badge" && BadgeClick != null) BadgeClick(it);
             else if (part != null && part.StartsWith("chip:") && ChipClick != null) ChipClick(it, part.Substring(5));
         }

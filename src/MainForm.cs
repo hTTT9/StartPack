@@ -101,6 +101,9 @@ namespace StartPack
             cards.Describe = Describe;
             cards.IconOf = IconOf;
             cards.SectionOf = Sections.Of;
+            cards.SectionGlyph = Sections.Glyph;
+            cards.SectionNote = SectionNote;
+            cards.LinkClick += OpenCredit;
             cards.BadgeOf = it => it.ViaBypass && Bypass.ProxyKind(it) != null;
             cards.Compact = cfg.Compact;
             btnStandard = new FlatBtn("Стандартный набор", BtnKind.Primary, Glyph.Star) { Visible = false };
@@ -573,6 +576,8 @@ namespace StartPack
                 ci.Chips.Add(new KeyValuePair<string, string>("bdapps", nApps > 0 ? "Программы: " + nApps : "Выбрать программы"));
             }
             if (it.ViaBypass && Bypass.ProxyKind(it) != null) detail.Add("через обход");
+            Credits.Project cr = demo ? null : Credits.For(it);
+            if (cr != null) { ci.Link = cr.Url; ci.LinkTip = cr.Tip; }
 
             if (it.Special == "spotify" && HostsFix.Valid(it.HostsFixDir))
             {
@@ -625,6 +630,7 @@ namespace StartPack
             {
                 m.Items.Add(new ToolStripSeparator());
                 Menus.Add(m.Items, "Перезапустить zapret", Glyph.Refresh, async delegate { await ZapretRestart(it); });
+                Menus.Add(m.Items, "Ядро zapret (bol-van) на GitHub", Glyph.Star, delegate { try { Core.ShellOpen("https://github.com/bol-van/zapret2"); } catch { } });
                 ToolStripMenuItem strat = Menus.Add(m.Items, "Стратегия", "", null);
                 FillStrategies(strat.DropDownItems, it);
                 var sdd = strat.DropDown as ToolStripDropDownMenu;

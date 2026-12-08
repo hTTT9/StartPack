@@ -8,6 +8,32 @@ namespace StartPack
 {
     public partial class MainForm
     {
+        // Под заголовком раздела: сколько в нём работает (для VPN — что подключено).
+        string SectionNote(string section)
+        {
+            var run = running ?? Core.RunningNames();
+            var items = cfg.Items.Where(i => Sections.Of(i) == section && Core.PathExists(i.Path)).ToList();
+            if (items.Count == 0) return null;
+            if (section == Sections.Vpn)
+            {
+                var on = items.Where(v => VpnCtl.IsConnected(v, vpn)).Select(v => v.Name).ToList();
+                return on.Count > 0 ? "подключён " + string.Join(", ", on) : "не подключены";
+            }
+            int up = items.Count(i => Core.IsRunning(i, run));
+            return up == 0 ? "ничего не запущено" : "работает " + up + " из " + items.Count;
+        }
+
+        // Звёздочка на карточке zapret, ByeDPI, TG WS Proxy: страница проекта на GitHub — спасибо авторам.
+        void OpenCredit(Item it)
+        {
+            Credits.Project p = Credits.For(it);
+            if (p == null) return;
+            try { Core.ShellOpen(p.Url); }
+            catch (Exception ex) { Status("Не открылось: " + ex.Message + " — " + p.Url); return; }
+            Journal.Write("спасибо", "открыта страница: " + p.Url);
+            Status("Открыл страницу «" + p.Who + "» на GitHub. Звезда ⭐ там вверху справа — простой способ сказать авторам спасибо.");
+        }
+
         void UpdateHealth()
         {
             if (health == null) return;

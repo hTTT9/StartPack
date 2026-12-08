@@ -21,7 +21,7 @@ namespace StartPack
                 string ext = (Path.GetExtension(p) ?? "").ToLowerInvariant();
                 // У .bat нет своего значка — рисуем плитку: щит для zapret, «консоль» для остальных.
                 if (it.UpdateKind == "zapret") return Tile("", Color.FromArgb(14, 165, 233), Color.FromArgb(99, 102, 241), size);
-                if (it.Special == "byedpi") return KnownLetter(it, size);   // у ciadpi.exe своего значка нет
+                if (it.Special == "byedpi") return Tile("\uE71C", Color.FromArgb(251, 146, 60), Color.FromArgb(234, 88, 12), size);   // у ciadpi.exe своего значка нет
                 if (ext == ".bat" || ext == ".cmd" || ext == ".ps1") return Tile("", Color.FromArgb(100, 116, 139), Color.FromArgb(51, 65, 85), size);
                 if (Core.IsShell(p))
                 {

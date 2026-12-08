@@ -50,7 +50,7 @@ namespace StartPack
                 }
                 else bd = Bypass.Template();
                 bd.Normalize();
-                int z = cfg.Items.FindIndex(i => i.UpdateKind == "zapret");
+                int z = cfg.Items.FindLastIndex(i => Sections.Rank(i) == 0);   // в конец раздела «Обход блокировок»
                 cfg.Items.Insert(z >= 0 ? z + 1 : 0, bd);
                 cfg.StoreProfile();
                 SaveCfg();
