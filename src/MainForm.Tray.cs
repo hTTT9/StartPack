@@ -214,6 +214,7 @@ namespace StartPack
             {
                 if (!it.Watch || Core.ProcNames(it).Length == 0 || it.Special == "happ") { wasRunning.Remove(it); continue; }
                 if (zapretPausedForVpn && it.UpdateKind == "zapret") { wasRunning.Remove(it); continue; }   // на паузе из-за VPN — не поднимать
+                if (it.Special == "byedpi" && Core.ZapretRunning(running)) { wasRunning.Remove(it); continue; }   // вместе с zapret не работает
                 bool now = Core.IsRunning(it, running);
                 bool prev;
                 bool known = wasRunning.TryGetValue(it, out prev);

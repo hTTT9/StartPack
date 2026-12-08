@@ -268,7 +268,7 @@ namespace StartPack
     {
         public const string Title = "Старт-пак";
         public const string IpsetNone = "203.0.113.113/32";
-        public const int ConfigVersion = 6;
+        public const int ConfigVersion = 7;
         public const string Version = "3.9.4";
 
         public static bool FirstRun;
@@ -352,6 +352,16 @@ namespace StartPack
         // Список из версии 1: отметить Happ и Spotify и добавить Spotify, если он есть на ПК.
         static void Migrate(Config c)
         {
+            if (c.Version >= 2 && c.Version < 7 && !c.Items.Any(i => i.Special == "byedpi"))
+            {
+                // версия 7: обход для выбранных программ (ByeDPI) — под zapret, выключенный (основной обход — zapret).
+                // Один раз: если человек уберёт карточку, она не вернётся.
+                Item b = Templates.Make("byedpi", Bypass.Installed ? Bypass.Exe : null);
+                b.Enabled = false;
+                int z = c.Items.FindIndex(i => i.UpdateKind == "zapret" || KindFromPath(i.Path) == "zapret");
+                c.Items.Insert(z >= 0 ? z + 1 : 0, b);
+                Journal.Write("список", "добавлен обход для выбранных программ (ByeDPI, выключен)" + (Bypass.Installed ? "" : ", не установлен"));
+            }
             if (c.Version >= 2 && c.Version < 6 && !c.Items.Any(i => i.Special == "warp"))
             {
                 // версия 6: Cloudflare WARP в стандартном наборе — над VPN, выключенный
@@ -1658,11 +1668,15 @@ namespace StartPack
                     };
                 case "telegram": return new Item { Name = "Telegram", Path = path, ProcessName = "Telegram" };
                 case "discord": return new Item { Name = "Discord", Path = path, Args = "--processStart Discord.exe", ProcessName = "Discord" };
+                case "byedpi":
+                    Item bd = Bypass.Template();
+                    bd.Path = path.Length > 0 ? path : Bypass.Exe;   // не установлен — карточка с кнопкой «Установить»
+                    return bd;
             }
             return null;
         }
 
-        public static readonly string[] StandardKinds = { "zapret", "tgws", "spotify", "telegram", "discord", "warp", "happ", "incy", "koala" };
+        public static readonly string[] StandardKinds = { "zapret", "byedpi", "tgws", "spotify", "telegram", "discord", "warp", "happ", "incy", "koala" };
 
         // Стандартный набор: все известные программы. Найденные на ПК — с путём, остальные — заготовки «не установлена».
         // VPN всегда выключены (в «Запустить всё» не входят): какой из них нужен, человек включает сам.
@@ -1678,7 +1692,8 @@ namespace StartPack
                 Item it = Make(kind, found);
                 if (it == null) continue;
                 if (it.UpdateKind.Length > 0) it.Watch = found != null;
-                it.Enabled = found != null && !VpnCtl.IsVpn(it);
+                // VPN и ByeDPI — выключенными: VPN включают по одному, ByeDPI — вместо zapret
+                it.Enabled = found != null && !VpnCtl.IsVpn(it) && kind != "byedpi";
                 c.Items.Add(it);
                 added.Add(it);
             }

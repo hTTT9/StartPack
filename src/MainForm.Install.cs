@@ -148,7 +148,7 @@ namespace StartPack
                     if (File.Exists(same)) path = same;
                 }
                 target.Path = path;
-                if (!VpnCtl.IsVpn(target)) target.Enabled = true;
+                if (!VpnCtl.IsVpn(target) && id != "byedpi") target.Enabled = true;
                 if (target.UpdateKind.Length > 0) target.Watch = true;
                 if (target.Args.Length == 0) target.Args = made.Args;
                 if (target.ProcessName.Length == 0) target.ProcessName = made.ProcessName;
@@ -159,6 +159,11 @@ namespace StartPack
                 SaveCfg();
                 SyncCards();
                 Status(a.Name + " установлена — карточка обновлена.");
+                if (id == "byedpi")
+                {
+                    ChooseBypassApps(target);
+                    Status("ByeDPI готов и пока выключен. Чтобы перейти на него, включите его переключатель — zapret выключится сам.");
+                }
                 return target;
             }
             Status(a.Name + " установлена.");

@@ -221,6 +221,7 @@ namespace StartPack
                 zi.Strategies.Add(new StrategyStat { Bat = "general (ALT5).bat", YtOk = true, DcOk = true, Score = 100, YtMs = 60, DcMs = 70 });
                 var happ = new Item { Name = "Happ", Special = "happ" };
                 var tg = new Item { Name = "TG WS Proxy", Repo = "Flowseal/tg-ws-proxy" };
+                Func<Item> OnBd = () => { Item b = Bypass.Template(); b.Enabled = true; return b; };
                 var cases = new List<Tuple<string, DiagState, string>>
                 {
                     Tuple.Create("нет интернета", new DiagState { Target = "YouTube", Internet = false, Zapret = zi }, "recheck"),
@@ -236,9 +237,10 @@ namespace StartPack
                     Tuple.Create("Spotify без VPN", new DiagState { Target = "Spotify", Zapret = zi, VpnAll = new List<Item> { happ } }, "vpn-connect"),
                     Tuple.Create("Spotify через VPN", new DiagState { Target = "Spotify", VpnOn = new List<Item> { happ }, VpnAll = new List<Item> { happ } }, "recheck"),
                     Tuple.Create("Spotify через hosts", new DiagState { Target = "Spotify", Spotify = new Item { Name = "Spotify", Special = "spotify" }, SpotifyHostsIps = new List<string> { "185.4.64.180" }, VpnOn = new List<Item> { happ } }, "fixhosts"),
-                    Tuple.Create("ByeDPI закрыт", new DiagState { Target = "YouTube", ByeDpi = Bypass.Template() }, "start-item"),
-                    Tuple.Create("ByeDPI без программ", new DiagState { Target = "YouTube", ByeDpi = Bypass.Template(), ByeDpiRunning = true }, "bypass-apps"),
-                    Tuple.Create("набор ByeDPI не пробивает", new DiagState { Target = "Discord", ByeDpi = Bypass.Template(), ByeDpiRunning = true, ViaBypassApps = 2, Zapret = zi }, "bypass-test"),
+                    Tuple.Create("ByeDPI закрыт", new DiagState { Target = "YouTube", ByeDpi = OnBd() }, "start-item"),
+                    Tuple.Create("ByeDPI есть, но выключен — основной обход zapret", new DiagState { Target = "YouTube", Zapret = zi, ByeDpi = Bypass.Template() }, "start-zapret"),
+                    Tuple.Create("ByeDPI без программ", new DiagState { Target = "YouTube", ByeDpi = OnBd(), ByeDpiRunning = true }, "bypass-apps"),
+                    Tuple.Create("набор ByeDPI не пробивает", new DiagState { Target = "Discord", ByeDpi = OnBd(), ByeDpiRunning = true, ViaBypassApps = 2, Zapret = zi }, "bypass-test"),
                     Tuple.Create("Telegram: прокси закрыт", new DiagState { Target = "Telegram", TgProxy = tg }, "start-item"),
                     Tuple.Create("Telegram: прокси без сервера", new DiagState { Target = "Telegram", TgProxy = tg, TgProxyRunning = true }, "restart-item"),
                 };
@@ -451,7 +453,7 @@ namespace StartPack
                             try { System.IO.Directory.Delete(prof, true); } catch { }
                             return o;
                         });
-                        var bd = new ProcessStartInfo(Bypass.Exe, Bypass.ArgsFor(Bypass.Presets[1]))
+                        var bd = new ProcessStartInfo(Bypass.TestExe, Bypass.ArgsFor(Bypass.Presets[1]))
                         { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Bypass.Dir, RedirectStandardOutput = true, RedirectStandardError = true };
                         string withProxy;
                         using (Process bp = Process.Start(bd))
@@ -485,6 +487,7 @@ namespace StartPack
                             NetTarget yt = netTargets.First(x => x.Name == "YouTube");
                             Log((yt.ViaSocks == Bypass.Port ? "ок  " : "ОШИБКА ") + "связь с YouTube проверяется через ByeDPI: " + yt.State + (yt.State == "ok" ? " " + yt.Ms + " мс" : " (" + yt.Error + ")"));
                         }
+                        foreach (Item own in cfg.Items.Where(x => x.Special == "byedpi")) MarkExpected(own, true);   // остановка ожидаема — сторож не поднимет
                         foreach (Process x in Process.GetProcessesByName("ciadpi")) { try { x.Kill(); x.WaitForExit(3000); } catch { } x.Dispose(); }
                         Log((!Bypass.Running(Core.RunningNames()) ? "ок  " : "ОШИБКА ") + "остановка закрывает ByeDPI");
                     }

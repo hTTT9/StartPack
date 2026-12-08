@@ -39,6 +39,22 @@ namespace StartPack
         public static string Exe { get { return Path.Combine(Dir, "ciadpi.exe"); } }
         public static bool Installed { get { return File.Exists(Exe); } }
 
+        // Для теста наборов — копия под другим именем: сторож следит за процессом «ciadpi» и иначе принял бы
+        // закрывшийся тестовый ByeDPI за упавший настоящий и запустил бы его снова.
+        public static string TestExe
+        {
+            get
+            {
+                string t = Path.Combine(Dir, "ciadpi-test.exe");
+                try
+                {
+                    if (!File.Exists(t) || new FileInfo(t).Length != new FileInfo(Exe).Length) File.Copy(Exe, t, true);
+                }
+                catch { }
+                return File.Exists(t) ? t : Exe;
+            }
+        }
+
         // Наборы приёмов обхода. Какой сработает, зависит от провайдера — его подбирает тест.
         public static readonly List<BypassPreset> Presets = new List<BypassPreset>
         {
@@ -197,7 +213,7 @@ namespace StartPack
         {
             targets = targets ?? Targets;
             var r = new BypassResult { Preset = preset, Total = targets.Length };
-            var psi = new ProcessStartInfo(Exe, "-i 127.0.0.1 -p " + port + " " + preset.Args)
+            var psi = new ProcessStartInfo(TestExe, "-i 127.0.0.1 -p " + port + " " + preset.Args)
             { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Dir };
             Process p = Process.Start(psi);
             try

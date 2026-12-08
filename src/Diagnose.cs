@@ -89,7 +89,7 @@ namespace StartPack
             }
 
             // YouTube и Discord: обход только для выбранных программ (ByeDPI вместо zapret)
-            if (s.ByeDpi != null && !s.ZapretRunning && s.VpnOn.Count == 0 && (s.Zapret == null || !s.Zapret.Enabled || s.ByeDpiRunning))
+            if (s.ByeDpi != null && !s.ZapretRunning && s.VpnOn.Count == 0 && (s.ByeDpiRunning || s.ByeDpi.Enabled))
             {
                 if (!s.ByeDpiRunning)
                     return Fix("ByeDPI не запущен", "Обход для выбранных программ делает ByeDPI, а он сейчас закрыт. Без него " + t + " в браузере не откроется.",
