@@ -545,6 +545,15 @@ namespace StartPack
 
             if (isVpn) DescribeVpn(it, ci, detail, run, conn);
 
+            if (it.Special == "byedpi" && exists && !it.Busy)
+            {
+                BypassPreset bp = Bypass.Current(it);
+                ci.Chips.Add(new KeyValuePair<string, string>("bdpreset", "Набор: " + (bp != null ? bp.Name.Split(' ')[0] : "свой")));
+                int nApps = cfg.Items.Count(x => x.ViaBypass && Bypass.ProxyKind(x) != null);
+                ci.Chips.Add(new KeyValuePair<string, string>("bdapps", nApps > 0 ? "Программы: " + nApps : "Выбрать программы"));
+            }
+            if (it.ViaBypass && Bypass.ProxyKind(it) != null) detail.Add("через обход");
+
             if (it.Special == "spotify" && HostsFix.Valid(it.HostsFixDir))
             {
                 string ip = string.IsNullOrEmpty(it.HostsIp) ? (HostsFix.CurrentIps().FirstOrDefault() ?? "") : it.HostsIp;
@@ -602,6 +611,31 @@ namespace StartPack
                 if (sdd != null) { sdd.ShowCheckMargin = true; sdd.ShowImageMargin = true; }
                 Menus.Add(m.Items, "Подобрать стратегию тестом", "", async delegate { await ZapretTest(it); });
                 AddYoutubeWsMenu(m.Items, it);
+            }
+
+            if (it.Special == "byedpi")
+            {
+                m.Items.Add(new ToolStripSeparator());
+                ToolStripMenuItem bpm = Menus.Add(m.Items, "Набор приёмов", "", null);
+                FillBypassPresets(bpm.DropDownItems, it);
+                var bdd = bpm.DropDown as ToolStripDropDownMenu;
+                if (bdd != null) { bdd.ShowCheckMargin = true; bdd.ShowImageMargin = false; }
+                Menus.Add(m.Items, "Подобрать набор тестом", "", async delegate { await BypassTest(it); });
+                Menus.Add(m.Items, "Программы через обход…", "", delegate { ChooseBypassApps(it); });
+            }
+            if (Bypass.ProxyKind(it) != null)
+            {
+                m.Items.Add(new ToolStripSeparator());
+                ToolStripMenuItem via = Menus.Add(m.Items, "Открывать через обход (ByeDPI)", "", async delegate
+                {
+                    it.ViaBypass = !it.ViaBypass;
+                    SaveCfg();
+                    RefreshState();
+                    Journal.Write("обход", it.Name + (it.ViaBypass ? " — через ByeDPI" : " — напрямую"));
+                    if (it.ViaBypass && Bypass.Find(cfg) == null) await AddByeDpi();
+                    else Status(it.ViaBypass ? "«" + it.Name + "» будет открываться через обход. Если она открыта — откройте заново из Старт-пака." : "«" + it.Name + "» будет открываться как обычно.");
+                });
+                via.Checked = it.ViaBypass;
             }
 
             if (VpnCtl.IsVpn(it))
@@ -767,6 +801,7 @@ namespace StartPack
             ToolStripMenuItem ready = Menus.Add(m.Items, "Готовые пункты", Glyph.Star, null);
             Menus.Add(ready.DropDownItems, "zapret — обход блокировок Discord и YouTube", null, async delegate { await AddTemplate("zapret"); });
             Menus.Add(ready.DropDownItems, "TG WS Proxy — прокси для Telegram", null, async delegate { await AddTemplate("tgws"); });
+            Menus.Add(ready.DropDownItems, "Обход только для браузера и Discord (ByeDPI)", null, async delegate { await AddByeDpi(); });
             Menus.Add(ready.DropDownItems, "Spotify + починка hosts", null, async delegate { await AddTemplate("spotify"); });
             Menus.Add(ready.DropDownItems, "Telegram", null, async delegate { await AddTemplate("telegram"); });
             Menus.Add(ready.DropDownItems, "Discord", null, async delegate { await AddTemplate("discord"); });
@@ -1245,6 +1280,7 @@ namespace StartPack
             if (VpnCtl.IsVpn(it)) return await RunVpn(it, inSequence);
             if (it.SkipIfRunning && Core.IsRunning(it, running)) { SetMsg(it, null, false); Journal.Write("запуск", it.Name + ": уже работает"); return 1; }
             if (it.Special == "spotify") await PrepareSpotify(it);
+            if (!await BeforeLaunch(it, inSequence)) return 2;
             int r = TryLaunch(it);
             if (r != 0) return r;
             if (inSequence && it.WaitReady && Core.ProcNames(it).Length > 0)

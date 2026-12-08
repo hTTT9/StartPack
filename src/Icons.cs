@@ -21,6 +21,7 @@ namespace StartPack
                 string ext = (Path.GetExtension(p) ?? "").ToLowerInvariant();
                 // У .bat нет своего значка — рисуем плитку: щит для zapret, «консоль» для остальных.
                 if (it.UpdateKind == "zapret") return Tile("", Color.FromArgb(14, 165, 233), Color.FromArgb(99, 102, 241), size);
+                if (it.Special == "byedpi") return KnownLetter(it, size);   // у ciadpi.exe своего значка нет
                 if (ext == ".bat" || ext == ".cmd" || ext == ".ps1") return Tile("", Color.FromArgb(100, 116, 139), Color.FromArgb(51, 65, 85), size);
                 if (Core.IsShell(p))
                 {
@@ -58,6 +59,7 @@ namespace StartPack
             switch (Installers.KindOf(it))
             {
                 case "tgws": return Letter("T", Color.FromArgb(56, 189, 248), Color.FromArgb(14, 116, 204), size);
+                case "byedpi": return Letter("B", Color.FromArgb(251, 146, 60), Color.FromArgb(194, 65, 12), size);
                 case "telegram": return Letter("T", Color.FromArgb(42, 171, 238), Color.FromArgb(34, 140, 210), size);
                 case "discord": return Letter("D", Color.FromArgb(114, 137, 255), Color.FromArgb(88, 101, 242), size);
                 case "spotify": return Letter("S", Color.FromArgb(30, 215, 96), Color.FromArgb(22, 160, 72), size);

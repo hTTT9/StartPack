@@ -23,6 +23,9 @@ namespace StartPack
         public List<Item> VpnAll = new List<Item>();   // VPN в списке, которые есть на ПК
         public Item TgProxy;
         public bool TgProxyRunning;
+        public Item ByeDpi;                 // карточка «обход для выбранных программ»
+        public bool ByeDpiRunning;
+        public int ViaBypassApps;           // сколько программ отмечено «через обход»
         public Item Spotify;
         public List<string> SpotifyHostsIps = new List<string>();   // SpotifyHostsFix: адреса Spotify в hosts
         public int TgPort = 1443;
@@ -83,6 +86,21 @@ namespace StartPack
                     "Похоже, трафик Spotify идёт мимо VPN: в " + vpns + " включено правило «российские сайты — напрямую» или выбран сервер в России.\n\n" +
                     "Выберите зарубежный сервер или добавьте spotify.com в маршрут через VPN, потом проверьте ещё раз.",
                     "recheck", "Проверить ещё раз", null);
+            }
+
+            // YouTube и Discord: обход только для выбранных программ (ByeDPI вместо zapret)
+            if (s.ByeDpi != null && !s.ZapretRunning && s.VpnOn.Count == 0 && (s.Zapret == null || !s.Zapret.Enabled || s.ByeDpiRunning))
+            {
+                if (!s.ByeDpiRunning)
+                    return Fix("ByeDPI не запущен", "Обход для выбранных программ делает ByeDPI, а он сейчас закрыт. Без него " + t + " в браузере не откроется.",
+                        "start-item", "Запустить ByeDPI", s.ByeDpi);
+                if (s.ViaBypassApps == 0)
+                    return Fix("Ни одна программа не идёт через обход",
+                        "ByeDPI работает, но ни один браузер не отмечен «через обход». Отметьте браузер или Discord — Старт-пак будет открывать их через ByeDPI.",
+                        "bypass-apps", "Выбрать программы", s.ByeDpi);
+                return Fix("Набор ByeDPI не пробивает " + t,
+                    "ByeDPI работает, но " + t + " через него не открывается: провайдер научился распознавать этот приём. Тест по очереди попробует все наборы и предложит рабочий.",
+                    "bypass-test", "Подобрать набор тестом", s.ByeDpi);
             }
 
             // YouTube и Discord

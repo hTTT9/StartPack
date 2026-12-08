@@ -52,6 +52,8 @@ namespace StartPack
             new AppSource { Id = "koala", Page = "https://github.com/coolcoala/koala-clash/releases/latest", PageHint = "Скачайте Koala.Clash_x64-setup.exe (раздел Assets) и запустите.", Name = "Koala Clash", About = "VPN-клиент", Host = "github.com/coolcoala",
                 Url = "https://github.com/coolcoala/koala-clash/releases/latest/download/Koala.Clash_x64-setup.exe", FileName = "Koala.Clash_x64-setup.exe",
                 Sha256From = "github:coolcoala/koala-clash", Detect = StartPack.Detect.Koala, Template = Templates.Koala },
+            new AppSource { Id = "byedpi", Page = "https://github.com/hufrea/byedpi/releases", PageHint = "Скачайте byedpi-…-x86_64-w64.zip (раздел Assets) и положите ciadpi.exe в папку apps\\byedpi рядом со Старт-паком.", Name = "ByeDPI", About = "обход для выбранных программ", Host = "github.com/hufrea",
+                Detect = () => Bypass.Installed ? Bypass.Exe : null, Template = () => Bypass.Installed ? Bypass.Template() : null },
         };
 
         public static AppSource Get(string id) { return All.FirstOrDefault(a => a.Id == id); }
@@ -76,6 +78,7 @@ namespace StartPack
             if (it.Special == "incy") return "incy";
             if (it.Special == "koala") return "koala";
             if (it.Special == "warp") return "warp";
+            if (it.Special == "byedpi") return "byedpi";
             if (it.Special == "spotify") return "spotify";
             if (it.ProcessName.Equals("Telegram", StringComparison.OrdinalIgnoreCase)) return "telegram";
             if (it.ProcessName.Equals("Discord", StringComparison.OrdinalIgnoreCase)) return "discord";

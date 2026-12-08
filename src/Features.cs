@@ -86,6 +86,7 @@ namespace StartPack
         public string Name, Url, Host;
         public int Port;
         public bool ViaProxy;       // Telegram: пинг — до сервера, к которому подключён TG WS Proxy
+        public int ViaSocks;        // YouTube/Discord: проверять через ByeDPI на этом порту (0 — напрямую)
         public string State = "";   // "", "checking", "ok", "fail"
         public int Ms;
         public string Error;
@@ -97,7 +98,7 @@ namespace StartPack
         public static List<NetTarget> TargetsFor(Config cfg)
         {
             var list = new List<NetTarget>();
-            bool zapret = cfg.Items.Any(i => i.UpdateKind == "zapret");
+            bool zapret = cfg.Items.Any(i => i.UpdateKind == "zapret" || i.Special == "byedpi");
             bool discord = zapret || cfg.Items.Any(i => i.ProcessName.Equals("Discord", StringComparison.OrdinalIgnoreCase));
             if (zapret) list.Add(new NetTarget { Name = "YouTube", Url = "https://www.youtube.com/generate_204" });
             if (discord) list.Add(new NetTarget { Name = "Discord", Url = "https://discord.com/api/v9/gateway" });
@@ -156,7 +157,13 @@ namespace StartPack
                             }
                         }
                     }
-                    if (t.Url != null)
+                    if (t.Url != null && t.ViaSocks > 0)
+                    {
+                        // так же, как браузер через обход: запрос идёт через ByeDPI
+                        int ms = Bypass.Fetch(t.Url, t.ViaSocks, 8);
+                        if (ms < 0) throw new Exception("не открывается через ByeDPI");
+                    }
+                    else if (t.Url != null)
                     {
                         var req = (HttpWebRequest)WebRequest.Create(t.Url);
                         req.Method = "GET";

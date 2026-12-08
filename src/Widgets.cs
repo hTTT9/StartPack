@@ -101,7 +101,7 @@ namespace StartPack
             if (h >= 0)
             {
                 NetTarget t = Targets[h];
-                tt = t.State == "ok" ? (t.ViaProxy ? "Telegram работает через TG WS Proxy" + (t.Ms >= 0 ? ": " + t.Ms + " мс до сервера прокси" : "") : t.Name + " отвечает (" + t.Ms + " мс)") + ". Нажмите, чтобы проверить ещё раз."
+                tt = t.State == "ok" ? (t.ViaProxy ? "Telegram работает через TG WS Proxy" + (t.Ms >= 0 ? ": " + t.Ms + " мс до сервера прокси" : "") : t.Name + " отвечает (" + t.Ms + " мс)" + (t.ViaSocks > 0 ? " через ByeDPI" : "")) + ". Нажмите, чтобы проверить ещё раз."
                    : t.State == "fail" ? t.Name + ": " + t.Error + ". Нажмите — Старт-пак подскажет, в чём дело и как исправить."
                    : "Проверить связь с " + t.Name;
             }

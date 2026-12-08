@@ -61,6 +61,19 @@ namespace StartPack
                 case "site":
                     Installers.OpenPage(this, Installers.Get(Installers.KindOf(it)));
                     break;
+                case "bdpreset":
+                    ContextMenuStrip bm = Menus.New();
+                    bm.ShowCheckMargin = true;
+                    bm.ShowImageMargin = false;
+                    FillBypassPresets(bm.Items, it);
+                    bm.Items.Add(new ToolStripSeparator());
+                    Menus.Add(bm.Items, "Подобрать тестом", null, async delegate { await BypassTest(it); });
+                    lastMenu = bm;
+                    bm.Show(cards, cards.PointToClient(Cursor.Position));
+                    break;
+                case "bdapps":
+                    ChooseBypassApps(it);
+                    break;
                 case "strategy":
                     ContextMenuStrip m = Menus.New();
                     m.ShowImageMargin = true;
@@ -500,7 +513,13 @@ namespace StartPack
         {
             if (netChecking || netTargets.Count == 0) return;
             netChecking = true;
-            foreach (NetTarget t in netTargets) t.State = "checking";
+            var runNow = Core.RunningNames();
+            int socks = !Core.ZapretRunning(runNow) && Bypass.Running(runNow) && Bypass.Curl != null ? Bypass.Port : 0;
+            foreach (NetTarget t in netTargets)
+            {
+                t.State = "checking";
+                t.ViaSocks = t.Name == "YouTube" || t.Name == "Discord" ? socks : 0;
+            }
             LayoutBar();
             UpdateOverlay();
             var tick = new System.Windows.Forms.Timer { Interval = 250 };

@@ -89,6 +89,7 @@ namespace StartPack
         public int VpnServer { get; set; }        // Koala: номер строки сервера (0 — как выбрано в самой Koala)
         public List<StrategyStat> Strategies { get; set; }   // zapret: последний замер каждой стратегии
         public string TestImported { get; set; }  // zapret: какой файл результатов теста уже учтён
+        public bool ViaBypass { get; set; }       // браузер или Discord: запускать через ByeDPI («обход для выбранных программ»)
 
         // Состояние во время работы — в файл не пишется.
         [ScriptIgnore] public string Message { get; set; }
@@ -727,6 +728,7 @@ namespace StartPack
                 return d != null && IsZapretDir(d) ? "zapret" : null;
             }
             if (ext == ".exe" && f.StartsWith("TgWsProxy", StringComparison.OrdinalIgnoreCase)) return "tgws";
+            if (f.Equals("ciadpi.exe", StringComparison.OrdinalIgnoreCase)) return "byedpi";
             switch (f.ToLowerInvariant())
             {
                 case "spotify.exe": return "spotify";
@@ -743,7 +745,7 @@ namespace StartPack
 
         public static string SpecialOf(string kind)
         {
-            switch (kind) { case "spotify": case "warp": case "happ": case "incy": case "koala": return kind; }
+            switch (kind) { case "spotify": case "warp": case "happ": case "incy": case "koala": case "byedpi": return kind; }
             return "";
         }
 
@@ -766,6 +768,7 @@ namespace StartPack
                 case "happ": proc = "Happ"; break;
                 case "incy": proc = "incy"; break;
                 case "koala": proc = "Koala Clash"; break;
+                case "byedpi": proc = "ciadpi"; break;
                 default:
                     bool own = it.UpdateKind == "github-exe" && it.Repo.Length > 0 && !KnownRepos.Any(r => r.Equals(it.Repo, StringComparison.OrdinalIgnoreCase));
                     if (own) { upd = "github-exe"; repo = it.Repo; asset = it.Asset; }
@@ -902,8 +905,9 @@ namespace StartPack
                 else
                 {
                     psi.FileName = p;
-                    psi.Arguments = it.Args ?? "";
+                    psi.Arguments = Bypass.WithProxy(it, it.Args ?? "");
                 }
+                if (it.Special == "byedpi") psi.WindowStyle = ProcessWindowStyle.Hidden;
                 string dir = SafeDir(p);
                 if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir)) psi.WorkingDirectory = dir;
                 if (it.Admin) psi.Verb = "runas";

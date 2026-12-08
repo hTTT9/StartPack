@@ -76,11 +76,11 @@ namespace StartPack
             Journal.Write("установка", a.Name + ": начало");
             try
             {
-                if (id == "zapret" || id == "tgws")
+                if (id == "zapret" || id == "tgws" || id == "byedpi")
                 {
-                    if (!asked && !Ask("Скачать " + a.Name + "?", "Старт-пак скачает последнюю версию " + a.Name + " с GitHub (" + a.Host + ")" +
+                    if (!asked && !Ask("Скачать " + a.Name + "?", "Старт-пак скачает " + (id == "byedpi" ? "проверенную версию " : "последнюю версию ") + a.Name + " с GitHub (" + a.Host + ")" +
                         (id == "zapret" ? " в новую папку на рабочем столе." : " в свою папку."), "Скачать", "Отмена")) return null;
-                    made = id == "zapret" ? await DownloadZapretFresh(target) : await DownloadTgFresh(target);
+                    made = id == "zapret" ? await DownloadZapretFresh(target) : id == "tgws" ? await DownloadTgFresh(target) : await DownloadByeDpiFresh(target);
                 }
                 else
                 {

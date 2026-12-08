@@ -49,6 +49,9 @@ namespace StartPack
             s.TgProxy = cfg.Items.FirstOrDefault(i => i.Repo.Equals("Flowseal/tg-ws-proxy", StringComparison.OrdinalIgnoreCase));
             if (s.TgProxy != null) s.TgProxyRunning = Core.IsRunning(s.TgProxy, running);
             s.TgPort = NetCheck.TgWsPort();
+            s.ByeDpi = Bypass.Find(cfg);
+            if (s.ByeDpi != null) s.ByeDpiRunning = Bypass.Running(running);
+            s.ViaBypassApps = cfg.Items.Count(i => i.ViaBypass && Bypass.ProxyKind(i) != null);
             s.Spotify = cfg.Items.FirstOrDefault(i => i.Special == "spotify");
             if (s.Spotify != null)
                 try { s.SpotifyHostsIps = HostsFix.CurrentIps() ?? new List<string>(); } catch { }
@@ -127,6 +130,12 @@ namespace StartPack
                     case "vpn-connect":
                         await VpnConnect(z);
                         break;
+                    case "bypass-test":
+                        await BypassTest(z);
+                        return;
+                    case "bypass-apps":
+                        ChooseBypassApps(z);
+                        return;
                     case "fixhosts":
                         await FixHosts(z, Core.RunningNames().Contains("Spotify"));
                         break;

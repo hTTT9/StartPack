@@ -236,6 +236,9 @@ namespace StartPack
                     Tuple.Create("Spotify без VPN", new DiagState { Target = "Spotify", Zapret = zi, VpnAll = new List<Item> { happ } }, "vpn-connect"),
                     Tuple.Create("Spotify через VPN", new DiagState { Target = "Spotify", VpnOn = new List<Item> { happ }, VpnAll = new List<Item> { happ } }, "recheck"),
                     Tuple.Create("Spotify через hosts", new DiagState { Target = "Spotify", Spotify = new Item { Name = "Spotify", Special = "spotify" }, SpotifyHostsIps = new List<string> { "185.4.64.180" }, VpnOn = new List<Item> { happ } }, "fixhosts"),
+                    Tuple.Create("ByeDPI закрыт", new DiagState { Target = "YouTube", ByeDpi = Bypass.Template() }, "start-item"),
+                    Tuple.Create("ByeDPI без программ", new DiagState { Target = "YouTube", ByeDpi = Bypass.Template(), ByeDpiRunning = true }, "bypass-apps"),
+                    Tuple.Create("набор ByeDPI не пробивает", new DiagState { Target = "Discord", ByeDpi = Bypass.Template(), ByeDpiRunning = true, ViaBypassApps = 2, Zapret = zi }, "bypass-test"),
                     Tuple.Create("Telegram: прокси закрыт", new DiagState { Target = "Telegram", TgProxy = tg }, "start-item"),
                     Tuple.Create("Telegram: прокси без сервера", new DiagState { Target = "Telegram", TgProxy = tg, TgProxyRunning = true }, "restart-item"),
                 };
@@ -262,6 +265,138 @@ namespace StartPack
                 Log("связь: " + string.Join(", ", NetSummary()));
                 foreach (NetTarget t in netTargets.Where(x => x.State == "fail").ToList()) await ExplainNet(t);
                 Snap(this, testLog + ".diag-main.png");
+            }
+
+            if (Env("STARTPACK_TEST_BYEDPI"))
+            {
+                // обход для выбранных программ: установка, подходящие программы, параметры запуска, работа прокси
+                string tmpZip = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "startpack-test-byedpi.zip");
+                System.IO.File.WriteAllText(tmpZip, "не архив");
+                bool rejected = false;
+                try { Bypass.InstallFromZip(tmpZip); } catch (Exception ex) { rejected = ex.Message.Contains("контрольная сумма"); }
+                Log((rejected ? "ок  " : "ОШИБКА ") + "подменённый архив ByeDPI не ставится");
+                try
+                {
+                    using (var wc = Core.NewClient()) await wc.DownloadFileTaskAsync(Bypass.Url, tmpZip);
+                    Bypass.InstallFromZip(tmpZip);
+                    Log((Bypass.Installed ? "ок  " : "ОШИБКА ") + "ByeDPI " + Bypass.Version + " поставлен: " + Bypass.Exe + " (" + new System.IO.FileInfo(Bypass.Exe).Length / 1024 + " КБ)");
+                }
+                catch (Exception ex) { Log("ОШИБКА ByeDPI не скачался: " + ex.Message); }
+                try { System.IO.File.Delete(tmpZip); } catch { }
+
+                var kinds = new[]
+                {
+                    Tuple.Create(@"C:\Program Files\Google\Chrome\Application\chrome.exe", "chromium"),
+                    Tuple.Create(@"C:\Users\u\AppData\Local\Programs\Opera GX\launcher.exe", "chromium"),
+                    Tuple.Create(@"C:\Users\u\AppData\Local\Yandex\YandexBrowser\Application\browser.exe", "chromium"),
+                    Tuple.Create(@"C:\Games\Other\browser.exe", (string)null),
+                    Tuple.Create(@"C:\Users\u\AppData\Local\Discord\Update.exe", "discord"),
+                    Tuple.Create(@"C:\Windows\notepad.exe", (string)null),
+                };
+                foreach (var k in kinds)
+                {
+                    string got = Bypass.ProxyKind(new Item { Path = k.Item1, Special = "" });
+                    Log((got == k.Item2 ? "ок  " : "ОШИБКА ") + "через обход можно: " + System.IO.Path.GetFileName(k.Item1) + " → " + (got ?? "нет"));
+                }
+                var chrome = new Item { Name = "Chrome", Path = kinds[0].Item1, Args = "--profile-directory=Default", Special = "", ViaBypass = true };
+                var disc = new Item { Name = "Discord", Path = kinds[4].Item1, Args = "--processStart Discord.exe", Special = "", ViaBypass = true };
+                string ca = Bypass.WithProxy(chrome, chrome.Args), da = Bypass.WithProxy(disc, disc.Args);
+                Log((ca == "--profile-directory=Default --proxy-server=\"socks5://127.0.0.1:10801\"" ? "ок  " : "ОШИБКА ") + "Chrome запускается с: " + ca);
+                Log((da == "--processStart Discord.exe --process-start-args \"--proxy-server=socks5://127.0.0.1:10801\"" ? "ок  " : "ОШИБКА ") + "Discord запускается с: " + da);
+                chrome.ViaBypass = false;
+                Log((Bypass.WithProxy(chrome, chrome.Args) == chrome.Args ? "ок  " : "ОШИБКА ") + "без отметки — без прокси");
+                Item bdt = Bypass.Template();
+                Log((Bypass.Current(bdt) == Bypass.Presets[0] && bdt.Args.StartsWith("-i 127.0.0.1 ") ? "ок  " : "ОШИБКА ") + "ByeDPI слушает только этот ПК: " + bdt.Args);
+                Log((Core.KindFromPath(Bypass.Exe) == "byedpi" ? "ок  " : "ОШИБКА ") + "ciadpi.exe узнаётся как ByeDPI");
+
+                if (Bypass.Installed && Bypass.Curl != null)
+                {
+                    var probe = new[] { new[] { "example.com", "https://example.com/" } };
+                    for (int i = 0; i < Bypass.Presets.Count; i++)
+                    {
+                        BypassPreset p = Bypass.Presets[i];
+                        int port = 10870 + i;
+                        BypassResult r = await Task.Run(() => Bypass.Test(p, port, probe));
+                        Log((r.Started ? "ок  " : "ОШИБКА ") + "набор «" + p.Name + "»: запустился " + r.Started + ", через прокси открылось " + r.Ok + " из " + r.Total + (r.Ms >= 0 ? " (" + r.Ms + " мс)" : ""));
+                    }
+                    Log((!Bypass.Running(Core.RunningNames()) ? "ок  " : "ОШИБКА ") + "после проверки ByeDPI не остался работать");
+
+                    // браузер с параметром Старт-пака действительно ходит через ByeDPI: со своим временным профилем, без окна
+                    var brs = Bypass.DetectBrowsers();
+                    if (brs.Count > 0 && !Core.RunningNames().Contains("ciadpi"))
+                    {
+                        var b = brs[0];
+                        var bi = new Item { Name = b.Key, Path = b.Value, Special = "", ViaBypass = true };
+                        Func<Task<string>> dump = () => Task.Run(() =>
+                        {
+                            string prof = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "startpack-test-browser-" + Guid.NewGuid().ToString("N").Substring(0, 6));
+                            var psi = new ProcessStartInfo(b.Value, Bypass.WithProxy(bi, "--headless=new --disable-gpu --no-first-run --no-default-browser-check --user-data-dir=\"" + prof + "\" --dump-dom https://example.com/"))
+                            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+                            string o = "";
+                            using (Process pr = Process.Start(psi))
+                            {
+                                var read = pr.StandardOutput.ReadToEndAsync();
+                                if (!pr.WaitForExit(45000)) { try { pr.Kill(); } catch { } }
+                                try { o = read.Wait(3000) ? read.Result : ""; } catch { }
+                            }
+                            Thread.Sleep(800);
+                            try { System.IO.Directory.Delete(prof, true); } catch { }
+                            return o;
+                        });
+                        var bd = new ProcessStartInfo(Bypass.Exe, Bypass.ArgsFor(Bypass.Presets[1]))
+                        { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Bypass.Dir, RedirectStandardOutput = true, RedirectStandardError = true };
+                        string withProxy;
+                        using (Process bp = Process.Start(bd))
+                        {
+                            await Task.Delay(700);
+                            Log("ByeDPI для проверки браузера работает: " + !bp.HasExited);
+                            withProxy = await dump();
+                            try { bp.Kill(); } catch { }
+                        }
+                        await Task.Delay(500);
+                        string without = await dump();
+                        Log((withProxy.Contains("Example Domain") ? "ок  " : "ОШИБКА ") + b.Key + " через ByeDPI открывает страницу");
+                        Log((!without.Contains("Example Domain") ? "ок  " : "ОШИБКА ") + b.Key + " без ByeDPI не открывает — значит, трафик действительно идёт через прокси");
+                    }
+                    else Log("браузер для проверки не найден или ByeDPI уже работает — пропускаю");
+
+                    // запуск карточки так же, как кнопкой «Запустить»: без окна, прокси работает, «Остановить» закрывает
+                    if (!Bypass.Running(Core.RunningNames()))
+                    {
+                        Item card = Bypass.Template();
+                        card.Normalize();
+                        Core.Launch(card);
+                        bool up = await HappCtl.WaitFor(() => Bypass.Running(Core.RunningNames()), 5000);
+                        int ms = up ? await Task.Run(() => Bypass.Fetch("https://example.com/", Bypass.Port, 15)) : -1;
+                        bool windowless = Process.GetProcessesByName("ciadpi").All(x => { bool w = x.MainWindowHandle == IntPtr.Zero; x.Dispose(); return w; });
+                        Log((up && ms >= 0 ? "ок  " : "ОШИБКА ") + "карточка ByeDPI запускается и пропускает трафик на порту " + Bypass.Port + (ms >= 0 ? " (" + ms + " мс)" : ""));
+                        Log((windowless ? "ок  " : "ОШИБКА ") + "ByeDPI работает без окна");
+                        if (netTargets.Any(x => x.Name == "YouTube") && !Core.ZapretRunning())
+                        {
+                            await CheckNet(true);
+                            NetTarget yt = netTargets.First(x => x.Name == "YouTube");
+                            Log((yt.ViaSocks == Bypass.Port ? "ок  " : "ОШИБКА ") + "связь с YouTube проверяется через ByeDPI: " + yt.State + (yt.State == "ok" ? " " + yt.Ms + " мс" : " (" + yt.Error + ")"));
+                        }
+                        foreach (Process x in Process.GetProcessesByName("ciadpi")) { try { x.Kill(); x.WaitForExit(3000); } catch { } x.Dispose(); }
+                        Log((!Bypass.Running(Core.RunningNames()) ? "ок  " : "ОШИБКА ") + "остановка закрывает ByeDPI");
+                    }
+                }
+
+                // карточки: ByeDPI и браузер через обход; окно выбора программ
+                Item bdCard = Bypass.Template();
+                bdCard.Normalize();
+                var br = Bypass.DetectBrowsers().FirstOrDefault();
+                Item brCard = new Item { Name = br.Key ?? "Google Chrome", Path = br.Value ?? kinds[0].Item1, ProcessName = "chrome", ViaBypass = true };
+                brCard.Normalize();
+                cfg.Items.Insert(0, brCard);
+                cfg.Items.Insert(0, bdCard);
+                SyncCards();
+                Snap(this, testLog + ".bypass-cards.png");
+                Log("карточка ByeDPI: " + string.Join(" | ", Describe(bdCard).Chips.Select(c => c.Value)) + "; браузер: " + Describe(brCard).Detail);
+                ChooseBypassApps(bdCard);
+                cfg.Items.Remove(bdCard);
+                cfg.Items.Remove(brCard);
+                SyncCards();
             }
 
             if (Env("STARTPACK_TEST_QUALITY"))
