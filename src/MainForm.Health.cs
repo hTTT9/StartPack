@@ -15,7 +15,7 @@ namespace StartPack
             var run = running ?? Core.RunningNames();
             var items = cfg.Items.Where(i => Sections.Of(i) == section && Core.PathExists(i.Path)).ToList();
             if (items.Count == 0) return null;
-            if (section == Sections.Vpn)
+            if (Sections.Mode == Sections.ByKind && section == Sections.Vpn)
             {
                 var on = items.Where(v => VpnCtl.IsConnected(v, vpn)).Select(v => v.Name).ToList();
                 return on.Count > 0 ? "подключён " + string.Join(", ", on) : "не подключены";
@@ -70,15 +70,28 @@ namespace StartPack
         {
             var order = Sections.Order.ToList();
             int i = order.IndexOf(section);
-            if (i < 0) return;
             var m = Menus.New();
             ToolStripMenuItem up = Menus.Add(m.Items, "Поднять раздел «" + section + "» выше", Glyph.Up, delegate { MoveSection(section, -1); });
             up.Enabled = i > 0;
             ToolStripMenuItem down = Menus.Add(m.Items, "Опустить раздел «" + section + "» ниже", Glyph.Down, delegate { MoveSection(section, +1); });
             down.Enabled = i < order.Count - 1;
             m.Items.Add(new ToolStripSeparator());
-            ToolStripMenuItem reset = Menus.Add(m.Items, "Как было: обход → программы → VPN", Glyph.Reset, delegate { SetSectionOrder(Sections.Default.ToList()); });
-            reset.Enabled = !order.SequenceEqual(Sections.Default);
+            if (Sections.Mode == Sections.Custom)
+            {
+                if (section != Sections.NoGroup)
+                {
+                    Menus.Add(m.Items, "Переименовать раздел…", Glyph.Edit, delegate { RenameGroup(section); });
+                    Menus.Add(m.Items, "Удалить раздел", Glyph.Delete, delegate { DeleteGroup(section); });
+                }
+                Menus.Add(m.Items, "Новый раздел…", Glyph.Add, delegate { NewGroup(null); });
+            }
+            else
+            {
+                ToolStripMenuItem reset = Menus.Add(m.Items, "Как было: обход → программы → VPN", Glyph.Reset, delegate { SetSectionOrder(Sections.Default.ToList()); });
+                reset.Enabled = !order.SequenceEqual(Sections.Default);
+                Menus.Add(m.Items, "Свои разделы…", Glyph.Folder, delegate { SetGrouping(Sections.Custom); });
+            }
+            Menus.Add(m.Items, "Без разделов", "", delegate { SetGrouping(Sections.None); });
             lastMenu = m;
             m.Show(cards, at);
         }
@@ -95,8 +108,9 @@ namespace StartPack
 
         void SetSectionOrder(System.Collections.Generic.List<string> order)
         {
-            cfg.SectionOrder = order.SequenceEqual(Sections.Default) ? null : order;
-            Sections.SetOrder(cfg.SectionOrder);
+            if (Sections.Mode == Sections.Custom) cfg.Groups = order.Where(g => g != Sections.NoGroup).ToList();
+            else cfg.SectionOrder = order.SequenceEqual(Sections.Default) ? null : order;
+            Sections.Configure(cfg);
             VpnCtl.SortLast(cfg);
             cfg.StoreProfile();
             SaveCfg();

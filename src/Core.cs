@@ -90,6 +90,7 @@ namespace StartPack
         public List<StrategyStat> Strategies { get; set; }   // zapret: последний замер каждой стратегии
         public string TestImported { get; set; }  // zapret: какой файл результатов теста уже учтён
         public bool ViaBypass { get; set; }       // браузер или Discord: запускать через ByeDPI («обход для выбранных программ»)
+        public string Group { get; set; }         // свой раздел (режим «свои разделы»)
 
         // Состояние во время работы — в файл не пишется.
         [ScriptIgnore] public string Message { get; set; }
@@ -174,6 +175,8 @@ namespace StartPack
         public bool Overlay { get; set; }        // маленький оверлей поверх окон
         public bool Compact { get; set; }        // компактный список: ниже карточки
         public List<string> SectionOrder { get; set; }   // порядок разделов; null — обход → программы → VPN
+        public string Grouping { get; set; }     // разделы: null — по типу, "custom" — свои, "none" — без разделов
+        public List<string> Groups { get; set; } // свои разделы по порядку
         public int OverlayOpacity { get; set; }  // 20…100 %
         public bool OverlayClickThrough { get; set; }
         public int OverlayX { get; set; }
@@ -338,7 +341,7 @@ namespace StartPack
             if (string.IsNullOrEmpty(c.Theme)) c.Theme = "dark";
             if (string.IsNullOrEmpty(c.OverlayShow)) c.OverlayShow = "enabled";
             if (c.OverlayScale <= 0) c.OverlayScale = 100;
-            Sections.SetOrder(c.SectionOrder);
+            Sections.Configure(c);
             if (c.Version < ConfigVersion) Migrate(c);
             c.EnsureProfiles();
             Repair(c);

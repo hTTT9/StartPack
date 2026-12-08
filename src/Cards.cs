@@ -62,6 +62,7 @@ namespace StartPack
         // Где стоит каждая карточка (с учётом заголовков разделов) — считается заново перед рисованием и щелчками.
         readonly List<int> tops = new List<int>();
         readonly List<KeyValuePair<int, string>> heads = new List<KeyValuePair<int, string>>();
+        public int SectionCount { get { Relayout(); return heads.Count; } }
         int contentH;
 
         void Relayout()

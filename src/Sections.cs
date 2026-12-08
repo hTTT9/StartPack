@@ -9,33 +9,66 @@ namespace StartPack
     public static class Sections
     {
         public const string Bypass = "Обход блокировок", Apps = "Программы", Vpn = "VPN";
+        public const string NoGroup = "Без раздела";
+        public const string ByKind = "kind", Custom = "custom", None = "none";
 
         public static readonly string[] Default = { Bypass, Apps, Vpn };
         static string[] order = Default;
+        static string mode = ByKind;
+        static string[] groups = new string[0];
 
-        // Порядок разделов из настроек (его можно поменять, щёлкнув по заголовку раздела). Неизвестное — по умолчанию.
-        public static void SetOrder(System.Collections.Generic.List<string> o)
+        // Режим и порядок — из настроек: по типу (обход, программы, VPN), свои разделы или без разделов.
+        public static void Configure(Config c)
         {
-            if (o == null || o.Count != Default.Length || Default.Any(d => !o.Contains(d))) { order = Default; return; }
-            order = o.ToArray();
+            mode = c.Grouping == Custom || c.Grouping == None ? c.Grouping : ByKind;
+            var o = c.SectionOrder;
+            order = o == null || o.Count != Default.Length || Default.Any(d => !o.Contains(d)) ? Default : o.ToArray();
+            groups = (c.Groups ?? new System.Collections.Generic.List<string>()).Where(g => !string.IsNullOrWhiteSpace(g)).Distinct().ToArray();
         }
 
-        public static string[] Order { get { return order; } }
+        public static string Mode { get { return mode; } }
 
-        public static string Of(Item it)
+        // Разделы в том порядке, в каком они идут на экране.
+        public static string[] Order
+        {
+            get
+            {
+                if (mode == None) return new string[0];
+                if (mode == Custom) return groups;
+                return order;
+            }
+        }
+
+        // Тип программы — от него зависят подсказки и место новых карточек.
+        public static string TypeOf(Item it)
         {
             if (VpnCtl.IsVpn(it)) return Vpn;
             if (it.UpdateKind == "zapret" || it.Special == "byedpi" || (it.Repo ?? "").Equals("Flowseal/tg-ws-proxy", StringComparison.OrdinalIgnoreCase)) return Bypass;
             return Apps;
         }
 
-        public static int Rank(Item it) { return Array.IndexOf(order, Of(it)); }
+        // Раздел, в котором карточка показана; null — без разделов.
+        public static string Of(Item it)
+        {
+            if (mode == None) return null;
+            if (mode == Custom) return !string.IsNullOrEmpty(it.Group) && groups.Contains(it.Group) ? it.Group : NoGroup;
+            return TypeOf(it);
+        }
+
+        public static int Rank(Item it)
+        {
+            if (mode == None) return 0;
+            string s = Of(it);
+            int i = Array.IndexOf(Order, s);
+            return i >= 0 ? i : Order.Length;   // «Без раздела» — в конце
+        }
 
         public static string Glyph(string section)
         {
             if (section == Bypass) return StartPack.Glyph.Shield;
             if (section == Vpn) return StartPack.Glyph.Globe;
-            return StartPack.Glyph.App;
+            if (section == Apps) return StartPack.Glyph.App;
+            return StartPack.Glyph.Folder;   // свой раздел
         }
     }
 

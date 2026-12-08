@@ -303,6 +303,45 @@ namespace StartPack
                     Core.Frozen = false;
                     Log((cfg.SectionOrder == null ? "ок  " : "ОШИБКА ") + "порядок разделов вернулся «как было»");
                 }
+                // разделы: без разделов и свои разделы (создать, перенести карточку, переименовать, удалить)
+                {
+                    Core.Frozen = true;
+                    var before = cfg.Items.ToList();
+                    var keepGroups = cfg.Items.Select(x => x.Group).ToList();
+                    string keepMode = cfg.Grouping;
+                    List<string> keepList = cfg.Groups == null ? null : cfg.Groups.ToList();
+                    SetGrouping(Sections.None);
+                    Log((cards.SectionCount == 0 ? "ок  " : "ОШИБКА ") + "без разделов: заголовков нет (" + cards.SectionCount + ")");
+                    Snap(this, testLog + ".groups-none.png");
+                    cfg.Groups = null;
+                    foreach (Item x in cfg.Items) x.Group = null;
+                    SetGrouping(Sections.Custom);
+                    Log((cfg.Groups != null && cfg.Groups.SequenceEqual(Sections.Default) ? "ок  " : "ОШИБКА ") + "свои разделы начинаются с привычных: " + string.Join(", ", cfg.Groups ?? new List<string>()));
+                    Item app = cfg.Items.FirstOrDefault(x => Sections.TypeOf(x) == Sections.Apps);
+                    if (app != null)
+                    {
+                        AddGroup("Игры", app);
+                        Log((Sections.Of(app) == "Игры" && Sections.Order.Contains("Игры") ? "ок  " : "ОШИБКА ") + "новый раздел «Игры», в нём «" + app.Name + "»");
+                        SetSectionOrder(new List<string> { "Игры", Sections.Bypass, Sections.Apps, Sections.Vpn });
+                        Log((cfg.Items[0] == app ? "ок  " : "ОШИБКА ") + "раздел «Игры» поднят наверх: первая карточка «" + cfg.Items[0].Name + "»");
+                        Snap(this, testLog + ".groups-custom.png");
+                        RenameGroupTo("Игры", "Мои игры");
+                        Log((app.Group == "Мои игры" && !cfg.Groups.Contains("Игры") ? "ок  " : "ОШИБКА ") + "раздел переименован: " + string.Join(", ", cfg.Groups));
+                        RemoveGroup("Мои игры");
+                        Log((Sections.Of(app) == Sections.Apps && cfg.Items.Contains(app) && !cfg.Groups.Contains("Мои игры") ? "ок  " : "ОШИБКА ") + "раздел удалён, карточка вернулась в «" + Sections.Of(app) + "»");
+                        bool ordered2 = cfg.Items.Select(Sections.Rank).SequenceEqual(cfg.Items.Select(Sections.Rank).OrderBy(r => r));
+                        Log((ordered2 ? "ок  " : "ОШИБКА ") + "свои разделы: карточки идут по разделам: " + string.Join(" | ", cfg.Items.Select(i => Sections.Of(i) + ": " + i.Name)));
+                    }
+                    cfg.Grouping = keepMode;
+                    cfg.Groups = keepList;
+                    cfg.Items = before;
+                    for (int k = 0; k < before.Count; k++) before[k].Group = keepGroups[k];
+                    Sections.Configure(cfg);
+                    SyncCards();
+                    MarkGroupBtn();
+                    Core.Frozen = false;
+                    Log((Sections.Mode == Sections.ByKind && cards.SectionCount == 3 ? "ок  " : "ОШИБКА ") + "разделы вернулись «по типу» (" + cards.SectionCount + ")");
+                }
                 string startTheme = Theme.Current.Dark ? "dark" : "light";
                 foreach (string th in new[] { startTheme, startTheme == "dark" ? "light" : "dark" })
                 {

@@ -204,6 +204,13 @@ namespace StartPack
             compactBtn.Click += delegate { SetCompact(!cfg.Compact); };
             compactTip = new ToolTip();
             bar.Controls.Add(compactBtn);
+            groupBtn = new FlatBtn("", BtnKind.Ghost, Glyph.Folder);
+            groupBtn.Fit();
+            groupBtn.Size = new Size(S(36), S(36));
+            groupBtn.Click += delegate { ShowGroupingMenu(); };
+            groupTip = new ToolTip();
+            bar.Controls.Add(groupBtn);
+            MarkGroupBtn();
             MarkCompactBtn();
             bar.Controls.Add(btnPing);
             bar.Controls.Add(netBar);
@@ -299,7 +306,8 @@ namespace StartPack
         {
             int w = netBar.NeededWidth();
             if (compactBtn != null) compactBtn.Location = new Point(btnProfile.Right + S(8), btnProfile.Top + (btnProfile.Height - compactBtn.Height) / 2);
-            int leftUsed = compactBtn != null ? compactBtn.Right : btnProfile.Right;
+            if (groupBtn != null && compactBtn != null) groupBtn.Location = new Point(compactBtn.Right + S(2), compactBtn.Top);
+            int leftUsed = groupBtn != null ? groupBtn.Right : compactBtn != null ? compactBtn.Right : btnProfile.Right;
             netBar.Width = Math.Max(S(10), Math.Min(w + S(4), bar.Width - leftUsed - S(40) - S(44)));
             netBar.Location = new Point(bar.Width - S(24) - netBar.Width, S(8));
             netBar.Invalidate();
@@ -463,7 +471,8 @@ namespace StartPack
 
         void SyncCards()
         {
-            if (VpnCtl.SortLast(cfg)) SaveCfg();   // разделы: обход → программы → VPN
+            EnsureGroups();
+            if (VpnCtl.SortLast(cfg)) SaveCfg();   // разделы: обход → программы → VPN (или свои)
             cards.Items = cfg.Items.ToList();
             PlaceStandardButton();
             foreach (Item gone in icons.Keys.Where(k => !cfg.Items.Contains(k)).ToList()) icons.Remove(gone);
@@ -680,6 +689,7 @@ namespace StartPack
                 via.Checked = it.ViaBypass;
             }
 
+            AddGroupMenu(m.Items, it);
             if (VpnCtl.IsVpn(it))
             {
                 m.Items.Add(new ToolStripSeparator());
