@@ -553,8 +553,9 @@ namespace StartPack
         public static string FromRunningProcess(Item it, string oldPath)
         {
             string kind = Installers.KindOf(it);
-            foreach (string name in ProcNames(it))
-                foreach (Process pr in Process.GetProcessesByName(name))
+            var procs = kind == "zapret" ? ZapretProcesses() : ProcNames(it).SelectMany(n => Process.GetProcessesByName(n)).ToList();
+            {
+                foreach (Process pr in procs)
                 {
                     string exe = null;
                     try { exe = ProcessPath(pr.Id); } catch { }
@@ -579,6 +580,7 @@ namespace StartPack
                     if (oldPath.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) || oldPath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || IsShell(oldPath))
                         return exe;
                 }
+            }
             return null;
         }
 
@@ -820,18 +822,40 @@ namespace StartPack
         }
 
         // zapret Flowseal: до 2.0 — bin\winws.exe, с 2.0 (ядро zapret2) — bin\winws2.exe.
-        public static readonly string[] ZapretExes = { "winws", "winws2" };
+        // Узнаём любое winws<цифры>, чтобы следующее переименование (winws3…) не сломало Старт-пак.
         public const string ZapretProc = "winws,winws2";
-        public const string KillZapret = "taskkill /F /IM winws.exe /IM winws2.exe";
+        public const string KillZapret = "taskkill /F /IM winws*";
+
+        public static bool IsZapretProc(string name)
+        {
+            return Regex.IsMatch(name ?? "", @"^winws\d*(\.exe)?$", RegexOptions.IgnoreCase);
+        }
 
         public static bool ZapretRunning() { return ZapretRunning(RunningNames()); }
-        public static bool ZapretRunning(HashSet<string> running) { return ZapretExes.Any(running.Contains); }
+        public static bool ZapretRunning(HashSet<string> running) { return running.Any(IsZapretProc); }
 
-        // Папка zapret — по содержимому: service.bat и программа обхода в bin.
+        public static List<Process> ZapretProcesses()
+        {
+            var list = new List<Process>();
+            foreach (Process p in Process.GetProcesses())
+            {
+                bool z = false;
+                try { z = IsZapretProc(p.ProcessName); } catch { }
+                if (z) list.Add(p); else p.Dispose();
+            }
+            return list;
+        }
+
+        // Папка zapret — по содержимому: service.bat и программа обхода (winws*.exe) в bin.
         public static bool IsZapretDir(string d)
         {
-            if (string.IsNullOrEmpty(d) || !File.Exists(Path.Combine(d, "service.bat"))) return false;
-            return ZapretExes.Any(n => File.Exists(Path.Combine(d, "bin", n + ".exe")));
+            try
+            {
+                if (string.IsNullOrEmpty(d) || !File.Exists(Path.Combine(d, "service.bat"))) return false;
+                string bin = Path.Combine(d, "bin");
+                return Directory.Exists(bin) && Directory.GetFiles(bin, "winws*.exe").Any(f => IsZapretProc(Path.GetFileName(f)));
+            }
+            catch { return false; }
         }
 
         public static HashSet<string> RunningNames()
@@ -854,6 +878,7 @@ namespace StartPack
 
         public static bool IsRunning(Item it, HashSet<string> running)
         {
+            if (it.UpdateKind == "zapret") return ZapretRunning(running);
             return ProcNames(it).Any(running.Contains);
         }
 
@@ -1378,7 +1403,7 @@ namespace StartPack
             catch { }
             try
             {
-                foreach (Process pr in Core.ZapretExes.SelectMany(n => Process.GetProcessesByName(n)))
+                foreach (Process pr in Core.ZapretProcesses())
                 {
                     try { add(Core.SafeDir(Core.SafeDir(Core.ProcessPath(pr.Id)))); } catch { }
                     pr.Dispose();

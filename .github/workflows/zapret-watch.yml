@@ -1,0 +1,43 @@
+name: Сторож zapret
+
+# Каждый день: справляется ли Старт-пак с последним выпуском zapret от Flowseal (и с прошлым 1.10.4).
+# Проходит путь обновления (выпуск → .zip → распаковка → перенос настроек), проверяет стратегии и тест,
+# а затем запускает стратегию и останавливает её. Если что-то сломалось, GitHub пришлёт письмо о красной проверке.
+on:
+  schedule:
+    - cron: '23 4 * * *'   # 07:23 по Москве
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['src/**', '.github/workflows/zapret-watch.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [latest, '1.10.4']
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Собрать StartPack.exe
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File build.ps1
+
+      - name: Проверить zapret ${{ matrix.source }}
+        shell: pwsh
+        run: |
+          $log = Join-Path $pwd 'zapret-check-${{ matrix.source }}.log'
+          $p = Start-Process -FilePath out\StartPack.exe -ArgumentList '/zapretcheck', '${{ matrix.source }}', "`"$log`"", '/live' -Wait -PassThru
+          if (Test-Path $log) { Get-Content $log -Encoding UTF8 } else { Write-Host 'лога нет' }
+          if ($p.ExitCode -ne 0) { Write-Host "::error::Старт-пак не справляется с zapret ${{ matrix.source }} — смотрите строки FAIL выше"; exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zapret-check-${{ matrix.source }}
+          path: zapret-check-*.log

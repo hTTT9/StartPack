@@ -2,6 +2,7 @@
 // Ничего не меняет в Happ и не просит прав администратора.
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -210,6 +211,56 @@ namespace StartPack
                     Log("INCY автоподключение (на копии настроек): включено = " + changed + ", повторно ничего не меняет = " + !again +
                         ", в файле теперь: " + System.Text.RegularExpressions.Regex.Match(System.IO.File.ReadAllText(copy), "\"autoConnect\"\\s*:\\s*\\w+").Value);
                 }
+            }
+
+            if (Env("STARTPACK_TEST_DIAG"))
+            {
+                // «Почему не работает?»: ситуации и ожидаемое действие
+                var zi = Templates.ZapretAt(@"C:\zapret\general (ALT).bat");
+                zi.Strategies.Add(new StrategyStat { Bat = "general (ALT5).bat", YtOk = true, DcOk = true, Score = 100, YtMs = 60, DcMs = 70 });
+                var happ = new Item { Name = "Happ", Special = "happ" };
+                var tg = new Item { Name = "TG WS Proxy", Repo = "Flowseal/tg-ws-proxy" };
+                var cases = new List<Tuple<string, DiagState, string>>
+                {
+                    Tuple.Create("нет интернета", new DiagState { Target = "YouTube", Internet = false, Zapret = zi }, "recheck"),
+                    Tuple.Create("через VPN не открывается вообще ничего", new DiagState { Target = "YouTube", Internet = false, Zapret = zi, VpnOn = new List<Item> { happ } }, "vpn-disconnect"),
+                    Tuple.Create("zapret и VPN вместе", new DiagState { Target = "Discord", Zapret = zi, ZapretRunning = true, VpnOn = new List<Item> { happ } }, "stop-zapret"),
+                    Tuple.Create("через VPN не открывается", new DiagState { Target = "YouTube", Zapret = zi, VpnOn = new List<Item> { happ } }, "vpn-disconnect"),
+                    Tuple.Create("zapret нет в списке", new DiagState { Target = "YouTube" }, "add-zapret"),
+                    Tuple.Create("папка zapret пропала", new DiagState { Target = "YouTube", Zapret = zi, ZapretFound = false }, "install-zapret"),
+                    Tuple.Create("zapret не запущен", new DiagState { Target = "Discord", Zapret = zi }, "start-zapret"),
+                    Tuple.Create("старый драйвер", new DiagState { Target = "YouTube", Zapret = zi, ZapretRunning = true, ForeignDrivers = 1 }, "takeover"),
+                    Tuple.Create("стратегия, есть замер лучше", new DiagState { Target = "YouTube", Zapret = zi, ZapretRunning = true, Strategy = "general (ALT).bat", BetterStrategy = "general (ALT5).bat" }, "switch"),
+                    Tuple.Create("стратегия, замеров нет", new DiagState { Target = "YouTube", Zapret = zi, ZapretRunning = true, Strategy = "general (ALT).bat" }, "test"),
+                    Tuple.Create("Spotify без VPN", new DiagState { Target = "Spotify", Zapret = zi, VpnAll = new List<Item> { happ } }, "vpn-connect"),
+                    Tuple.Create("Spotify через VPN", new DiagState { Target = "Spotify", VpnOn = new List<Item> { happ }, VpnAll = new List<Item> { happ } }, "recheck"),
+                    Tuple.Create("Spotify через hosts", new DiagState { Target = "Spotify", Spotify = new Item { Name = "Spotify", Special = "spotify" }, SpotifyHostsIps = new List<string> { "185.4.64.180" }, VpnOn = new List<Item> { happ } }, "fixhosts"),
+                    Tuple.Create("Telegram: прокси закрыт", new DiagState { Target = "Telegram", TgProxy = tg }, "start-item"),
+                    Tuple.Create("Telegram: прокси без сервера", new DiagState { Target = "Telegram", TgProxy = tg, TgProxyRunning = true }, "restart-item"),
+                };
+                int bad = 0;
+                foreach (var c in cases)
+                {
+                    DiagFix f = Diagnosis.For(c.Item2);
+                    bool ok = f.Action == c.Item3;
+                    if (!ok) bad++;
+                    Log((ok ? "ок  " : "ОШИБКА ") + "подсказка «" + c.Item1 + "» → " + f.Title + " | " + (f.Action ?? "-") + (ok ? "" : " (ждали " + c.Item3 + ")") + " | кнопка «" + (f.Label ?? "Понятно") + "»");
+                }
+                string better = Diagnosis.BetterStrategy(zi, "YouTube", new List<string> { "general (ALT).bat", "general (ALT5).bat" });
+                Log((better == "general (ALT5).bat" ? "ок  " : "ОШИБКА ") + "лучшая стратегия по замерам: " + (better ?? "-"));
+                Log("подсказки: ошибок " + bad);
+                // снимки окна подсказки
+                foreach (int k in new[] { 2, 8, 10, 12 })
+                {
+                    DiagFix f = Diagnosis.For(cases[k].Item2);
+                    using (var m = new MsgForm(f.Title, f.Text + "\n\nПроверка связи: нет ответа (тайм-аут).", f.Label ?? "Понятно", f.Label != null ? "Закрыть" : null))
+                        SnapDialog(m, testLog + ".diag-" + k + ".png");
+                }
+                // настоящее состояние ПК: подсказка для каждой красной таблетки
+                await CheckNet(true);
+                Log("связь: " + string.Join(", ", NetSummary()));
+                foreach (NetTarget t in netTargets.Where(x => x.State == "fail").ToList()) await ExplainNet(t);
+                Snap(this, testLog + ".diag-main.png");
             }
 
             if (Env("STARTPACK_TEST_QUALITY"))

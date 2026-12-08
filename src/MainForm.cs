@@ -172,6 +172,7 @@ namespace StartPack
             new ToolTip().SetToolTip(btnProfile, "Профиль — набор программ для «Запустить всё»");
             netBar = new NetBar { Height = S(36) };
             netBar.Recheck += async delegate { await CheckNet(true); };
+            netBar.Explain += async t => await ExplainNet(t);
             btnPing = new FlatBtn("", BtnKind.Ghost, Glyph.Refresh);
             btnPing.Fit();
             btnPing.Size = new Size(S(36), S(36));

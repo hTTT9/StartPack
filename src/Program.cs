@@ -2,7 +2,8 @@
 //   /autorun     — запустить всё (при входе в Windows; если включён трей — без окна);
 //   /tray        — сразу в трей; /exit — попросить работающий Старт-пак выйти;
 //   /uninstall   — удалить Старт-пак (так его вызывает «Параметры → Приложения»);
-//   /test <лог>  — самопроверка со снимками окон (для разработки).
+//   /test <лог>  — самопроверка со снимками окон (для разработки);
+//   /zapretcheck <latest|метка|архив|папка> <лог> [/live] — проверка, что Старт-пак справляется с этой версией zapret.
 // Второй запуск программы не открывает второе окно, а показывает первое (или запускает всё — с /autorun).
 
 using System;
@@ -27,6 +28,15 @@ namespace StartPack
             if (args.Any(a => a.Equals("/exit", StringComparison.OrdinalIgnoreCase)))
             {
                 try { using (var e = EventWaitHandle.OpenExisting(ExitEvent)) e.Set(); } catch { }
+                return;
+            }
+            // /zapretcheck <latest | метка | архив | папка> <лог> [/live] — сторож zapret (каждый день на GitHub), без окна
+            int zc = Array.FindIndex(args, a => a.Equals("/zapretcheck", StringComparison.OrdinalIgnoreCase));
+            if (zc >= 0 && zc + 2 < args.Length)
+            {
+                ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+                bool live = args.Any(a => a.Equals("/live", StringComparison.OrdinalIgnoreCase));
+                Environment.Exit(ZapretWatch.Run(args[zc + 1], args[zc + 2], live));
                 return;
             }
             string testLog = null;

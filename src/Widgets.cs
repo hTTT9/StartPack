@@ -12,6 +12,7 @@ namespace StartPack
     {
         public List<NetTarget> Targets = new List<NetTarget>();
         public event EventHandler Recheck;
+        public event Action<NetTarget> Explain;     // красная таблетка: «почему не работает?»
         float sc = 1f;
         int hover = -1;
         readonly ToolTip tip = new ToolTip { InitialDelay = 300 };
@@ -101,7 +102,7 @@ namespace StartPack
             {
                 NetTarget t = Targets[h];
                 tt = t.State == "ok" ? (t.ViaProxy ? "Telegram работает через TG WS Proxy" + (t.Ms >= 0 ? ": " + t.Ms + " мс до сервера прокси" : "") : t.Name + " отвечает (" + t.Ms + " мс)") + ". Нажмите, чтобы проверить ещё раз."
-                   : t.State == "fail" ? t.Name + ": " + t.Error + ". Нажмите, чтобы проверить ещё раз."
+                   : t.State == "fail" ? t.Name + ": " + t.Error + ". Нажмите — Старт-пак подскажет, в чём дело и как исправить."
                    : "Проверить связь с " + t.Name;
             }
             if (tt != tipShown) { tipShown = tt; tip.SetToolTip(this, tt ?? ""); }
@@ -112,7 +113,10 @@ namespace StartPack
         protected override void OnMouseClick(MouseEventArgs e)
         {
             base.OnMouseClick(e);
-            if (pills.FindIndex(r => r.Contains(e.Location)) >= 0 && Recheck != null) Recheck(this, EventArgs.Empty);
+            int i = pills.FindIndex(r => r.Contains(e.Location));
+            if (i < 0 || i >= Targets.Count) return;
+            if (Targets[i].State == "fail" && Explain != null) Explain(Targets[i]);
+            else if (Recheck != null) Recheck(this, EventArgs.Empty);
         }
     }
 }

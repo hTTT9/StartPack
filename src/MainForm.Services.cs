@@ -515,9 +515,9 @@ namespace StartPack
             var bad = netTargets.Where(t => t.State == "fail").ToList();
             if (bad.Count > 0)
             {
-                string msg = "Нет связи: " + string.Join(", ", bad.Select(t => t.Name)) + ". Наведите на значок, чтобы увидеть причину.";
+                string msg = "Нет связи: " + string.Join(", ", bad.Select(t => t.Name)) + ". Нажмите на красный значок — подскажу, в чём дело.";
                 Status(msg);
-                if (!Visible) Notify("Нет связи: " + string.Join(", ", bad.Select(t => t.Name)), "Нажмите, чтобы открыть Старт-пак.", ShowFromTray);
+                if (!Visible) Notify("Нет связи: " + string.Join(", ", bad.Select(t => t.Name)), "Нажмите, чтобы узнать, в чём дело.", async () => { ShowFromTray(); await ExplainNet(bad[0]); });
             }
             else if (manual) Status("Связь в порядке: " + string.Join(", ", netTargets.Select(t => t.Name + (t.Ms < 0 ? " работает" : " " + t.Ms + " мс"))) + "." + ViaVpnNote());
         }
