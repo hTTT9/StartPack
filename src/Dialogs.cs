@@ -619,15 +619,17 @@ namespace StartPack
             StartPosition = FormStartPosition.CenterParent;
             AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink;
 
-            // две колонки — иначе окно выше экрана
-            var outer = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Padding = new Padding(S(26), S(18), S(26), S(22)) };
+            // вкладки слева, страница справа — вместо двух длинных колонок
+            var outer = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Padding = new Padding(S(16), S(18), S(26), S(22)) };
             Controls.Add(outer);
-            var left = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Margin = new Padding(0, 0, S(32), 0) };
-            var right = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Margin = new Padding(0) };
-            outer.Controls.Add(left, 0, 0);
-            outer.Controls.Add(right, 1, 0);
-            var t = left;
+            var nav = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, Margin = new Padding(0, 0, S(24), 0) };
+            var host = new Panel { Margin = new Padding(0) };
+            outer.Controls.Add(nav, 0, 0);
+            outer.Controls.Add(host, 1, 0);
+            TableLayoutPanel pView = NewPage(), pLaunch = NewPage(), pNet = NewPage(), pUpd = NewPage(), pData = NewPage();
 
+            // ---- Вид
+            var t = pView;
             t.Controls.Add(Sec("ТЕМА", true));
             var themes = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 0, 0, S(4)), WrapContents = false };
             string[] names = { "Тёмная", "Светлая", "Как в Windows" };
@@ -643,32 +645,33 @@ namespace StartPack
             }
             t.Controls.Add(themes);
             MarkTheme();
+            t.Controls.Add(Sec("СПИСОК", false));
+            AddToggle(t, "Компактный список", "Карточки ниже и мельче — помещается больше программ. Удобно на ноутбуке.", cfg.Compact,
+                on => { cfg.Compact = on; Changed(); return true; });
+            t.Controls.Add(Sec("ОВЕРЛЕЙ", false));
+            AddToggle(t, "Показывать оверлей поверх окон", "Маленькая панель: что запущено, VPN и связь. Ctrl+Alt+O — показать/скрыть.", cfg.Overlay,
+                on => { cfg.Overlay = on; Changed(); return true; });
+            var ovBtn = new FlatBtn("Настроить оверлей", BtnKind.Secondary, Glyph.Settings) { Compact = true, Margin = new Padding(0, S(2), 0, 0) };
+            ovBtn.Fit();
+            ovBtn.Click += delegate { using (var f = new OverlaySettingsForm(cfg, onChange)) f.ShowDialog(this); };
+            t.Controls.Add(ovBtn);
 
-            t.Controls.Add(Sec("ЗАПУСК", false));
+            // ---- Запуск
+            t = pLaunch;
+            t.Controls.Add(Sec("ЗАПУСК", true));
+            AddToggle(t, "Запускать всё при входе в Windows", "Ярлык в «Автозагрузке»: после входа всё стартует само, в фоне — окно не появится.", Core.AutostartEnabled(),
+                on => { Core.SetAutostart(on); return Core.AutostartEnabled() == on; });
             AddToggle(t, "Крестик сворачивает к часам", "Окно не закрывается, а прячется в значок возле часов: перезапуск закрывшихся программ и Ctrl+Alt+S продолжают работать. Выйти совсем — «⋯» → «Выйти из Старт-пака».", cfg.Tray,
                 on => { cfg.Tray = on; Changed(); return true; });
-            AddToggle(t, "Не держать zapret и VPN включёнными вместе", "Вместе они ломают Discord и YouTube. VPN подключился — zapret останавливается, отключился — запускается снова. Windows спросит права администратора.", cfg.ZapretPauseForVpn,
-                on => { cfg.ZapretPauseForVpn = on; return true; });
             AddToggle(t, "Горячая клавиша Ctrl+Alt+S — запустить всё", "Работает из любой программы, пока Старт-пак открыт или в трее.", cfg.Hotkey,
                 on => { cfg.Hotkey = on; Changed(); return true; });
             AddToggle(t, "Прятать окно после «Запустить всё»", "Если всё запустилось без ошибок и обновлений нет: в трей, а без трея — закрыть.", cfg.CloseAfterLaunch,
                 on => { cfg.CloseAfterLaunch = on; return true; });
-            AddToggle(t, "Проверять связь после запуска", "YouTube, Discord, Spotify и прокси Telegram — зелёная точка значит, что отвечают.", cfg.NetCheck,
-                on => { cfg.NetCheck = on; return true; });
-            AddToggle(t, "Проверять обновления при каждом запуске", "Старт-пак, zapret и TG WS Proxy. Если есть новая версия, вверху появится кнопка «Обновить».", cfg.CheckUpdatesOnStart,
-                on => { cfg.CheckUpdatesOnStart = on; return true; });
-            AddToggle(t, "Запускать всё при входе в Windows", "Ярлык в «Автозагрузке»: после входа всё стартует само, в фоне — окно не появится.", Core.AutostartEnabled(),
-                on => { Core.SetAutostart(on); return Core.AutostartEnabled() == on; });
             AddToggle(t, "Ярлык «Запустить всё» на рабочем столе", "Двойной щелчок по нему — и всё запускается без лишних кликов.", Core.RunAllShortcutExists(),
                 on => { Core.SetRunAllShortcut(on); return Core.RunAllShortcutExists() == on; });
-
-            t = right;
-            t.Controls.Add(Sec("ОБНОВЛЕНИЯ И АВТОЗАПУСК", true));
-            AddToggle(t, "Уведомлять об обновлениях", "Ещё и раз в 6 часов проверять, пока Старт-пак свёрнут к часам, и присылать уведомление.", cfg.UpdateNotify,
-                on => { cfg.UpdateNotify = on; return true; });
             Label dl = Lbl("Задержка «Запустить всё» при входе в Windows — чтобы сеть и VPN успели подняться:", "dim");
             dl.MaximumSize = new Size(S(520), 0);
-            dl.Margin = new Padding(0, S(8), 0, S(6));
+            dl.Margin = new Padding(0, S(12), 0, S(6));
             t.Controls.Add(dl);
             var delays = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 0, 0, S(4)), WrapContents = false };
             int[] secs = { 0, 15, 30, 60 };
@@ -689,15 +692,26 @@ namespace StartPack
             }
             t.Controls.Add(delays);
 
-            t.Controls.Add(Sec("ОВЕРЛЕЙ", false));
-            AddToggle(t, "Показывать оверлей поверх окон", "Маленькая панель: что запущено, VPN и связь. Ctrl+Alt+O — показать/скрыть.", cfg.Overlay,
-                on => { cfg.Overlay = on; Changed(); return true; });
-            var ovBtn = new FlatBtn("Настроить оверлей", BtnKind.Secondary, Glyph.Settings) { Compact = true, Margin = new Padding(0, S(2), 0, 0) };
-            ovBtn.Fit();
-            ovBtn.Click += delegate { using (var f = new OverlaySettingsForm(cfg, onChange)) f.ShowDialog(this); };
-            t.Controls.Add(ovBtn);
+            // ---- Обход и связь
+            t = pNet;
+            t.Controls.Add(Sec("ОБХОД БЛОКИРОВОК", true));
+            AddToggle(t, "Не держать zapret и VPN включёнными вместе", "Вместе они ломают Discord и YouTube. VPN подключился — zapret останавливается, отключился — запускается снова. Windows спросит права администратора.", cfg.ZapretPauseForVpn,
+                on => { cfg.ZapretPauseForVpn = on; return true; });
+            t.Controls.Add(Sec("СВЯЗЬ", false));
+            AddToggle(t, "Проверять связь после запуска", "YouTube, Discord, Spotify и прокси Telegram — зелёная точка значит, что отвечают. Красную можно нажать: Старт-пак подскажет, в чём дело.", cfg.NetCheck,
+                on => { cfg.NetCheck = on; return true; });
 
-            t.Controls.Add(Sec("НАСТРОЙКИ И СПИСОК", false));
+            // ---- Обновления
+            t = pUpd;
+            t.Controls.Add(Sec("ОБНОВЛЕНИЯ", true));
+            AddToggle(t, "Проверять обновления при каждом запуске", "Старт-пак, zapret и TG WS Proxy. Когда выходит новая версия Старт-пака, он один раз покажет, что в ней, и предложит обновиться.", cfg.CheckUpdatesOnStart,
+                on => { cfg.CheckUpdatesOnStart = on; return true; });
+            AddToggle(t, "Уведомлять об обновлениях", "Ещё и раз в 6 часов проверять, пока Старт-пак свёрнут к часам, и присылать уведомление.", cfg.UpdateNotify,
+                on => { cfg.UpdateNotify = on; return true; });
+
+            // ---- Данные
+            t = pData;
+            t.Controls.Add(Sec("НАСТРОЙКИ И СПИСОК", true));
             Label sl = Lbl("Сохраните настройки и список программ в файл — чтобы перенести на другой ПК или вернуть потом.", "dim");
             sl.MaximumSize = new Size(S(520), 0);
             sl.Margin = new Padding(0, 0, 0, S(8));
@@ -717,7 +731,8 @@ namespace StartPack
             cfgRow.Controls.Add(rst);
             t.Controls.Add(cfgRow);
 
-            t.Controls.Add(Sec("О ПРОГРАММЕ И ОБНОВЛЕНИЯ", false));
+            t = pUpd;
+            t.Controls.Add(Sec("О ПРОГРАММЕ", false));
             Label about = Lbl("Старт-пак " + Core.Version, "");
             about.Font = Fonts.Semi(10.5f);
             about.Margin = new Padding(0, 0, 0, S(2));
@@ -738,6 +753,8 @@ namespace StartPack
             updRow.Controls.Add(selfBtn);
             updRow.Controls.Add(gh);
             t.Controls.Add(updRow);
+            t = pData;
+            t.Controls.Add(Sec("СТАРТ-ПАК НА ЭТОМ ПК", false));
             var openDir = new FlatBtn("Открыть папку программы", BtnKind.Secondary, Glyph.Folder) { Compact = true, Margin = new Padding(0) };
             openDir.Fit();
             openDir.Click += delegate { try { Core.ShellOpen(Core.AppDir); } catch { } };
@@ -768,6 +785,10 @@ namespace StartPack
                 t.Controls.Add(thanks);
             }
 
+            FinishPages(nav, host, new[] { "Вид", "Запуск", "Обход и связь", "Обновления", "Данные" },
+                new[] { Glyph.Eye, Glyph.Play, Glyph.Shield, Glyph.Download, Glyph.Save },
+                new[] { pView, pLaunch, pNet, pUpd, pData });
+
             var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, S(20), 0, 0) };
             var done = new FlatBtn("Готово", BtnKind.Primary, null) { DialogResult = DialogResult.OK };
             done.Fit();
@@ -779,6 +800,43 @@ namespace StartPack
         }
 
         void Changed() { if (onChange != null) onChange(); }
+
+        // ---- вкладки
+        readonly List<NavItem> navItems = new List<NavItem>();
+        readonly List<Control> pages = new List<Control>();
+
+        TableLayoutPanel NewPage() { return new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Margin = new Padding(0), Location = Point.Empty }; }
+
+        void FinishPages(FlowLayoutPanel nav, Panel host, string[] names, string[] glyphs, TableLayoutPanel[] ps)
+        {
+            // страницы одного размера — окно не прыгает при переключении
+            int w = S(560), h = 0;
+            foreach (var p in ps) { Size s = p.GetPreferredSize(Size.Empty); w = Math.Max(w, s.Width); h = Math.Max(h, s.Height); }
+            host.Size = new Size(w, Math.Max(h, S(360)));
+            for (int i = 0; i < ps.Length; i++)
+            {
+                int k = i;
+                host.Controls.Add(ps[i]);
+                pages.Add(ps[i]);
+                var n = new NavItem(names[i], glyphs[i]) { Width = S(186), Margin = new Padding(0, 0, 0, S(4)) };
+                n.Click += delegate { SelectTab(k); };
+                nav.Controls.Add(n);
+                navItems.Add(n);
+            }
+            SelectTab(0);
+        }
+
+        public int TabCount { get { return pages.Count; } }
+
+        public void SelectTab(int k)
+        {
+            for (int i = 0; i < pages.Count; i++)
+            {
+                pages[i].Visible = i == k;
+                navItems[i].Selected = i == k;
+                navItems[i].Invalidate();
+            }
+        }
 
         Label selfState;
         FlatBtn selfBtn;

@@ -530,6 +530,7 @@ namespace StartPack
             netChecking = false;
             LayoutBar();
             Journal.Write("связь", string.Join(", ", NetSummary()));
+            UpdateHealth();
             RememberStrategy();
             UpdateOverlay();
             var bad = netTargets.Where(t => t.State == "fail").ToList();

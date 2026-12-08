@@ -36,6 +36,9 @@ namespace StartPack
         public event Action<Item, string> ChipClick;
         public event Action<int, int> Reorder;
         public Item Selected;                // выделенная карточка: ↑ ↓ двигают её по списку
+        public Func<Item, string> SectionOf;  // заголовок раздела (null — без разделов)
+        public Func<Item, bool> BadgeOf;      // маленький щит на значке: программа идёт через обход
+        public bool Compact;                  // компактный вид: ниже карточки, мельче шрифт
 
         float sc = 1f;
         int scroll;
@@ -46,8 +49,41 @@ namespace StartPack
         string tipShown;
 
         int S(int v) { return (int)Math.Round(v * sc); }
-        int CardH { get { return S(74); } }
-        int Gap { get { return S(10); } }
+        int CardH { get { return Compact ? S(54) : S(74); } }
+        int Gap { get { return Compact ? S(6) : S(10); } }
+        int HeaderH { get { return Compact ? S(30) : S(36); } }
+        int Ctl { get { return Compact ? S(26) : S(30); } }   // высота кнопок на карточке
+
+        // Где стоит каждая карточка (с учётом заголовков разделов) — считается заново перед рисованием и щелчками.
+        readonly List<int> tops = new List<int>();
+        readonly List<KeyValuePair<int, string>> heads = new List<KeyValuePair<int, string>>();
+        int contentH;
+
+        void Relayout()
+        {
+            tops.Clear();
+            heads.Clear();
+            int y = 0;
+            string prev = null;
+            bool sections = SectionOf != null && Items.Select(SectionOf).Distinct().Count() > 1;
+            foreach (Item it in Items)
+            {
+                string s = sections ? SectionOf(it) : null;
+                if (sections && s != prev)
+                {
+                    heads.Add(new KeyValuePair<int, string>(y, s));
+                    y += HeaderH;
+                    prev = s;
+                }
+                tops.Add(y);
+                y += CardH + Gap;
+            }
+            contentH = Items.Count == 0 ? 0 : y - Gap + S(4);
+        }
+
+        int CardTop(int i) { if (tops.Count != Items.Count) Relayout(); return i >= 0 && i < tops.Count ? tops[i] : 0; }
+
+        string Sec(int i) { return SectionOf != null && i >= 0 && i < Items.Count ? SectionOf(Items[i]) : null; }
 
         public CardList()
         {
@@ -56,15 +92,17 @@ namespace StartPack
             using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) sc = g.DpiX / 96f;
         }
 
-        int ContentHeight { get { return Items.Count == 0 ? 0 : Items.Count * (CardH + Gap) - Gap + S(4); } }
+        int ContentHeight { get { Relayout(); return contentH; } }
         int MaxScroll { get { return Math.Max(0, ContentHeight - Height); } }
         bool HasBar { get { return ContentHeight > Height; } }
 
         public void ScrollTo(int i)
         {
             if (i < 0) return;
-            int top = i * (CardH + Gap), bottom = top + CardH;
-            if (top < scroll) scroll = top;
+            Relayout();
+            int top = CardTop(i), bottom = top + CardH;
+            if (i == FirstOfSection(i)) top -= HeaderH;   // показать и заголовок раздела
+            if (top < scroll) scroll = Math.Max(0, top);
             else if (bottom > scroll + Height) scroll = bottom - Height + S(4);
             scroll = Math.Max(0, Math.Min(MaxScroll, scroll));
             Invalidate();
@@ -82,15 +120,17 @@ namespace StartPack
         {
             var g = new Geo();
             int w = Width - (HasBar ? S(12) : 0);
-            g.Card = new Rectangle(0, i * (CardH + Gap) - scroll, w - 1, CardH);
+            g.Card = new Rectangle(0, CardTop(i) - scroll, w - 1, CardH);
             int cy = g.Card.Y + CardH / 2;
-            g.Toggle = new Rectangle(g.Card.X + S(18), cy - S(11), S(40), S(22));
-            g.Icon = new Rectangle(g.Toggle.Right + S(16), cy - S(17), S(34), S(34));
+            int tw = Compact ? S(34) : S(40), th = Compact ? S(18) : S(22), ic = Compact ? S(28) : S(34);
+            g.Toggle = new Rectangle(g.Card.X + (Compact ? S(14) : S(18)), cy - th / 2, tw, th);
+            g.Icon = new Rectangle(g.Toggle.Right + (Compact ? S(12) : S(16)), cy - ic / 2, ic, ic);
             int x = g.Card.Right - S(12);
-            g.Menu = new Rectangle(x - S(34), cy - S(17), S(34), S(34)); x = g.Menu.X - S(6);
+            int mb = Compact ? S(30) : S(34);
+            g.Menu = new Rectangle(x - mb, cy - mb / 2, mb, mb); x = g.Menu.X - S(6);
             if (ci.Action != null)
             {
-                g.Run = new Rectangle(x - ActionW, cy - S(15), ActionW, S(30));
+                g.Run = new Rectangle(x - ActionW, cy - Ctl / 2, ActionW, Ctl);
                 x = g.Run.X - S(8);
             }
             // кнопки-действия справа налево; если не помещаются — левые прячутся (они есть в меню «⋯»),
@@ -101,7 +141,7 @@ namespace StartPack
             {
                 int cw = TextRenderer.MeasureText(ci.Chips[k].Value, cf).Width + S(22);
                 if (x - cw - S(8) - textLeft < minText) break;
-                var r = new Rectangle(x - cw, cy - S(15), cw, S(30));
+                var r = new Rectangle(x - cw, cy - Ctl / 2, cw, Ctl);
                 g.Chips.Insert(0, new KeyValuePair<string, Rectangle>(ci.Chips[k].Key, r));
                 x = r.X - S(8);
             }
@@ -110,7 +150,7 @@ namespace StartPack
                 int bw = TextRenderer.MeasureText(ci.Badge, cf).Width + S(22);
                 if (x - bw - S(10) - textLeft >= minText)
                 {
-                    g.Badge = new Rectangle(x - bw, cy - S(14), bw, S(28));
+                    g.Badge = new Rectangle(x - bw, cy - (Ctl - S(2)) / 2, bw, Ctl - S(2));
                     x = g.Badge.X - S(10);
                 }
             }
@@ -152,6 +192,21 @@ namespace StartPack
                 return;
             }
 
+            Relayout();
+            int listW = Width - (HasBar ? S(12) : 0);
+            foreach (var h in heads)
+            {
+                int hy = h.Key - scroll;
+                if (hy + HeaderH < 0 || hy > Height) continue;
+                Font hf = Fonts.Semi(Compact ? 8.5f : 9f);
+                string caption = h.Value.ToUpperInvariant();
+                var hr = new Rectangle(S(4), hy, listW - S(8), HeaderH - Gap / 2);
+                Size hs = TextRenderer.MeasureText(caption, hf, Size.Empty, TextFormatFlags.NoPadding);
+                Gfx.Text(g, caption, hf, hr, t.TextDim, TextFormatFlags.Bottom | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+                using (var pen = new Pen(t.Border, 1f))
+                    g.DrawLine(pen, hr.X + hs.Width + S(12), hr.Bottom - hs.Height / 2, hr.Right, hr.Bottom - hs.Height / 2);
+            }
+
             for (int i = 0; i < Items.Count; i++)
             {
                 Item it = Items[i];
@@ -162,8 +217,9 @@ namespace StartPack
                 bool isDragged = dragging && dragFrom == i;
 
                 Color cardBg = hov ? t.SurfaceHover : t.Surface;
-                Gfx.Fill(g, geo.Card, S(12), cardBg);
-                Gfx.Stroke(g, new RectangleF(geo.Card.X + 0.5f, geo.Card.Y + 0.5f, geo.Card.Width - 1, geo.Card.Height - 1), S(12),
+                int rad = Compact ? S(10) : S(12);
+                Gfx.Fill(g, geo.Card, rad, cardBg);
+                Gfx.Stroke(g, new RectangleF(geo.Card.X + 0.5f, geo.Card.Y + 0.5f, geo.Card.Width - 1, geo.Card.Height - 1), rad,
                     isDragged ? t.Accent : t.Border, isDragged ? 1.5f * sc : 1f);
 
                 // переключатель
@@ -188,15 +244,23 @@ namespace StartPack
                     }
                     else g.DrawImage(img, geo.Icon);
                 }
+                if (BadgeOf != null && BadgeOf(it))
+                {
+                    int bs = Compact ? S(15) : S(17);
+                    var br = new Rectangle(geo.Icon.Right - bs + S(4), geo.Icon.Bottom - bs + S(4), bs, bs);
+                    using (var b = new SolidBrush(cardBg)) g.FillEllipse(b, br.X - S(2), br.Y - S(2), br.Width + S(4), br.Height + S(4));
+                    using (var b = new SolidBrush(ci.Off ? t.TextFaint : t.Accent)) g.FillEllipse(b, br);
+                    Gfx.Text(g, Glyph.Shield, Fonts.Icons(Compact ? 6.5f : 7.5f), br, t.OnAccent, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                }
 
                 // текст
                 Color nameC = ci.Off ? t.TextFaint : t.Text;
-                Font nf = Fonts.Semi(11f), sf = Fonts.Ui(9.5f);
+                Font nf = Fonts.Semi(Compact ? 10f : 11f), sf = Fonts.Ui(Compact ? 9f : 9.5f);
                 int nameH = TextRenderer.MeasureText("Ag", nf).Height, subH = TextRenderer.MeasureText("Ag", sf).Height;
-                int top = geo.Card.Y + (CardH - nameH - subH - S(2)) / 2;
+                int top = geo.Card.Y + (CardH - nameH - subH - (Compact ? 0 : S(2))) / 2;
                 Gfx.Text(g, it.Name, nf, new Rectangle(geo.Text.X, top, geo.Text.Width, nameH), nameC,
                     TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
-                int ly = top + nameH + S(2);
+                int ly = top + nameH + (Compact ? 0 : S(2));
                 int dot = S(8);
                 using (var b = new SolidBrush(ci.Off ? t.TextFaint : ci.Dot)) g.FillEllipse(b, geo.Text.X, ly + (subH - dot) / 2, dot, dot);
                 int sx = geo.Text.X + dot + S(7);
@@ -230,7 +294,7 @@ namespace StartPack
                 if (ci.Action != null) DrawAction(g, geo.Run, ci, hov && hoverPart == "run");
                 DrawIconBtn(g, geo.Menu, Glyph.More, hov && hoverPart == "menu", t.Text);
                 if (Selected == it && Focused)
-                    Gfx.Stroke(g, new RectangleF(geo.Card.X + 1, geo.Card.Y + 1, geo.Card.Width - 2, geo.Card.Height - 2), S(12), t.Blue, 1.6f * sc);
+                    Gfx.Stroke(g, new RectangleF(geo.Card.X + 1, geo.Card.Y + 1, geo.Card.Width - 2, geo.Card.Height - 2), rad, t.Blue, 1.6f * sc);
 
                 // полоска загрузки
                 if (ci.Progress >= 0)
@@ -244,7 +308,7 @@ namespace StartPack
             // куда упадёт перетаскиваемая карточка
             if (dragging && dragTo >= 0 && dragTo != dragFrom && dragTo != dragFrom + 1)
             {
-                int y = dragTo * (CardH + Gap) - scroll - Gap / 2;
+                int y = (dragTo < Items.Count && Sec(dragTo) == Sec(dragFrom) ? CardTop(dragTo) : CardTop(dragTo - 1) + CardH + Gap) - scroll - Gap / 2;
                 Gfx.Fill(g, new RectangleF(S(8), y - S(2), Width - S(28), S(4)), S(2), t.Accent);
             }
 
@@ -339,8 +403,10 @@ namespace StartPack
             }
             if (dragging)
             {
-                int slot = (e.Y + scroll + (CardH + Gap) / 2) / (CardH + Gap);
-                dragTo = Math.Max(0, Math.Min(Items.Count, slot));
+                int yy = e.Y + scroll, slot = Items.Count;
+                for (int i = 0; i < Items.Count; i++) if (yy < CardTop(i) + CardH / 2) { slot = i; break; }
+                int a = FirstOfSection(dragFrom), b = LastOfSection(dragFrom);
+                dragTo = Math.Max(a, Math.Min(b + 1, slot));
                 if (e.Y < S(20)) { scroll = Math.Max(0, scroll - S(12)); }
                 else if (e.Y > Height - S(20)) { scroll = Math.Min(MaxScroll, scroll + S(12)); }
                 Invalidate();
@@ -441,6 +507,7 @@ namespace StartPack
             int to = e.KeyCode == Keys.Up ? i - 1 : i + 1;
             e.Handled = true;
             if (to < 0 || to >= Items.Count || Reorder == null) return;
+            if (Sec(to) != Sec(i)) return;   // разделы не смешиваются: порядок разделов — это порядок «Запустить всё»
             Reorder(i, to);
             ScrollTo(Items.IndexOf(Selected));
         }
@@ -449,6 +516,22 @@ namespace StartPack
         {
             base.OnResize(e);
             scroll = Math.Max(0, Math.Min(MaxScroll, scroll));
+        }
+
+        int FirstOfSection(int i)
+        {
+            if (i < 0 || i >= Items.Count) return 0;
+            string s = Sec(i);
+            while (i > 0 && Sec(i - 1) == s) i--;
+            return i;
+        }
+
+        int LastOfSection(int i)
+        {
+            if (i < 0 || i >= Items.Count) return Items.Count - 1;
+            string s = Sec(i);
+            while (i < Items.Count - 1 && Sec(i + 1) == s) i++;
+            return i;
         }
     }
 

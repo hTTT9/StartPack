@@ -171,6 +171,7 @@ namespace StartPack
         public bool Hotkey { get; set; }         // Ctrl+Alt+S — запустить всё
         public bool NetCheck { get; set; }       // проверять связь после запуска
         public bool Overlay { get; set; }        // маленький оверлей поверх окон
+        public bool Compact { get; set; }        // компактный список: ниже карточки
         public int OverlayOpacity { get; set; }  // 20…100 %
         public bool OverlayClickThrough { get; set; }
         public int OverlayX { get; set; }

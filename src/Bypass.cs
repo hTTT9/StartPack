@@ -226,5 +226,25 @@ namespace StartPack
         }
 
         public static bool Running(HashSet<string> running) { return running.Contains("ciadpi"); }
+
+        // Процесс появляется раньше, чем прокси начинает принимать подключения: ждём, пока порт ответит.
+        public static bool Listening(int timeoutMs)
+        {
+            var sw = Stopwatch.StartNew();
+            while (sw.ElapsedMilliseconds < timeoutMs)
+            {
+                try
+                {
+                    using (var c = new System.Net.Sockets.TcpClient())
+                    {
+                        var conn = c.ConnectAsync("127.0.0.1", Port);
+                        if (conn.Wait(400) && c.Connected) return true;
+                    }
+                }
+                catch { }
+                System.Threading.Thread.Sleep(150);
+            }
+            return false;
+        }
     }
 }

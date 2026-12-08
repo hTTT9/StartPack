@@ -147,7 +147,7 @@ namespace StartPack
             if (!Bypass.Running(running))
             {
                 int r = await RunOne(bd, false);
-                if (r != 0 || !await HappCtl.WaitFor(() => Bypass.Running(Core.RunningNames()), 5000))
+                if (r != 0 || !await HappCtl.WaitFor(() => Bypass.Running(Core.RunningNames()), 5000) || !await Task.Run(() => Bypass.Listening(5000)))
                 {
                     SetMsg(it, "ByeDPI не запустился — откройте без обхода или посмотрите карточку ByeDPI", true);
                     return false;

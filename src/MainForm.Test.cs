@@ -267,6 +267,51 @@ namespace StartPack
                 Snap(this, testLog + ".diag-main.png");
             }
 
+            if (Env("STARTPACK_TEST_UI2"))
+            {
+                // разделы, плашка состояния, всплывающая полоска, компактный вид, вкладки настроек — в обеих темах
+                Log("порядок по разделам: " + string.Join(" | ", cfg.Items.Select(i => Sections.Of(i) + ": " + i.Name)));
+                bool ordered = cfg.Items.Select(Sections.Rank).SequenceEqual(cfg.Items.Select(Sections.Rank).OrderBy(r => r));
+                Log((ordered ? "ок  " : "ОШИБКА ") + "карточки идут по разделам: обход → программы → VPN");
+                UpdateHealth();
+                Log("плашка состояния: «" + health.Text + "»");
+                string startTheme = Theme.Current.Dark ? "dark" : "light";
+                foreach (string th in new[] { startTheme, startTheme == "dark" ? "light" : "dark" })
+                {
+                    Theme.Apply(th);
+                    ApplyTheme();
+                    cards.Compact = false;
+                    Status("Так выглядит сообщение о том, что только что произошло: оно само исчезнет через несколько секунд.");
+                    await Task.Delay(300);
+                    Snap(this, testLog + ".ui-" + th + ".png");
+                    // снимок окна рисует полоску под карточками (особенность снимка «в память») — её отдельно
+                    Log((toast.Visible ? "ок  " : "ОШИБКА ") + "всплывающая полоска показана: " + toast.Width + "×" + toast.Height + " у нижнего края, на " + (body.ClientSize.Height - toast.Bottom) + " пикс. выше края");
+                    using (var tb = new Bitmap(toast.Width, toast.Height))
+                    {
+                        toast.DrawToBitmap(tb, new Rectangle(0, 0, toast.Width, toast.Height));
+                        tb.Save(testLog + ".toast-" + th + ".png", ImageFormat.Png);
+                    }
+                    cards.Compact = true;
+                    cards.Invalidate();
+                    toast.Visible = false;
+                    await Task.Delay(200);
+                    Snap(this, testLog + ".ui-compact-" + th + ".png");
+                    cards.Compact = cfg.Compact;
+                    cards.Invalidate();
+                    int tabs;
+                    using (var probe = new SettingsForm(cfg, null, null)) tabs = probe.TabCount;
+                    for (int k = 0; k < tabs; k++)
+                        using (var f = new SettingsForm(cfg, null, null))   // окно после снимка закрывается — каждая вкладка в своём
+                        {
+                            f.SelectTab(k);
+                            SnapDialog(f, testLog + ".settings-" + k + "-" + th + ".png");
+                        }
+                }
+                Theme.Apply(cfg.Theme);
+                ApplyTheme();
+                Log("снимки нового интерфейса готовы");
+            }
+
             if (Env("STARTPACK_TEST_NEWS"))
             {
                 // «Что нового», знакомство, «Вышла новая версия» — в обеих темах
@@ -386,7 +431,7 @@ namespace StartPack
                             await Task.Delay(700);
                             Log("ByeDPI для проверки браузера работает: " + !bp.HasExited);
                             withProxy = await dump();
-                            try { bp.Kill(); } catch { }
+                            try { bp.Kill(); bp.WaitForExit(5000); } catch { }
                         }
                         await Task.Delay(500);
                         string without = await dump();
@@ -401,7 +446,7 @@ namespace StartPack
                         Item card = Bypass.Template();
                         card.Normalize();
                         Core.Launch(card);
-                        bool up = await HappCtl.WaitFor(() => Bypass.Running(Core.RunningNames()), 5000);
+                        bool up = await HappCtl.WaitFor(() => Bypass.Running(Core.RunningNames()), 5000) && await Task.Run(() => Bypass.Listening(5000));
                         int ms = up ? await Task.Run(() => Bypass.Fetch("https://example.com/", Bypass.Port, 15)) : -1;
                         bool windowless = Process.GetProcessesByName("ciadpi").All(x => { bool w = x.MainWindowHandle == IntPtr.Zero; x.Dispose(); return w; });
                         Log((up && ms >= 0 ? "ок  " : "ОШИБКА ") + "карточка ByeDPI запускается и пропускает трафик на порту " + Bypass.Port + (ms >= 0 ? " (" + ms + " мс)" : ""));
@@ -423,6 +468,8 @@ namespace StartPack
                 var br = Bypass.DetectBrowsers().FirstOrDefault();
                 Item brCard = new Item { Name = br.Key ?? "Google Chrome", Path = br.Value ?? kinds[0].Item1, ProcessName = "chrome", ViaBypass = true };
                 brCard.Normalize();
+                // временные карточки — только для снимка: ничего не сохранять (иначе сторож потом сам запустит ByeDPI)
+                Core.Frozen = true;
                 cfg.Items.Insert(0, brCard);
                 cfg.Items.Insert(0, bdCard);
                 SyncCards();
@@ -432,6 +479,7 @@ namespace StartPack
                 cfg.Items.Remove(bdCard);
                 cfg.Items.Remove(brCard);
                 SyncCards();
+                Core.Frozen = false;
             }
 
             if (Env("STARTPACK_TEST_QUALITY"))

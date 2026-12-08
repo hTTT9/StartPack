@@ -79,12 +79,13 @@ namespace StartPack
             return false;
         }
 
-        // Расставить VPN в конец списка: Happ, INCY, Koala (остальное — в прежнем порядке).
+        // Расставить по разделам: обход блокировок, программы, VPN в конце (Happ, INCY, Koala…).
+        // Внутри раздела — прежний порядок.
         public static bool SortLast(Config c)
         {
-            var other = c.Items.Where(i => !IsVpn(i)).ToList();
-            var vpn = c.Items.Where(IsVpn).Select((it, n) => new { it, n }).OrderBy(x => Rank(x.it)).ThenBy(x => x.n).Select(x => x.it).ToList();
-            var all = other.Concat(vpn).ToList();
+            var all = c.Items.Select((it, n) => new { it, n })
+                .OrderBy(x => Sections.Rank(x.it)).ThenBy(x => IsVpn(x.it) ? Rank(x.it) : 0).ThenBy(x => x.n)
+                .Select(x => x.it).ToList();
             if (all.SequenceEqual(c.Items)) return false;
             c.Items = all;
             return true;

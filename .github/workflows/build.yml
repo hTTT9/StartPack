@@ -66,6 +66,7 @@ jobs:
           STARTPACK_TEST_DIALOGS: '1'
           STARTPACK_TEST_BYEDPI: '1'
           STARTPACK_TEST_NEWS: '1'
+          STARTPACK_TEST_UI2: '1'
           STARTPACK_TEST_NOCHECK: '1'
         run: |
           $log = Join-Path $pwd 'out\selftest.log'
@@ -80,7 +81,7 @@ jobs:
                             'zapret 2.0: папка узнаётся = True, тип по файлу = zapret',
                             'замер: general (ALT).bat — YouTube 51 мс',
                             'карточка ByeDPI запускается и пропускает трафик', 'через ByeDPI открывает страницу',
-                            'окна «Что нового» сняты в двух темах') {
+                            'окна «Что нового» сняты в двух темах', 'снимки нового интерфейса готовы') {
             if (-not ($t | Where-Object { $_.Contains($need) })) { $problems += "нет строки «$need»" }
           }
           $t | Where-Object { $_ -cmatch 'Exception|ОШИБКА' } | ForEach-Object { $problems += $_ }

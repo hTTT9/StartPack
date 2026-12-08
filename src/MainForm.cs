@@ -43,6 +43,9 @@ namespace StartPack
         bool syncingAuto, syncingOv;
         Callout autoTip;
         CardList cards;
+        HealthPill health;
+        Toast toast;
+        Action healthAction;
         System.Windows.Forms.Timer timer;
 
         public MainForm(Config cfg, bool autorun, bool startHidden, string testLog, string loadWarning)
@@ -97,6 +100,9 @@ namespace StartPack
             };
             cards.Describe = Describe;
             cards.IconOf = IconOf;
+            cards.SectionOf = Sections.Of;
+            cards.BadgeOf = it => it.ViaBypass && Bypass.ProxyKind(it) != null;
+            cards.Compact = cfg.Compact;
             btnStandard = new FlatBtn("Стандартный набор", BtnKind.Primary, Glyph.Star) { Visible = false };
             btnStandard.Fit();
             btnStandard.Click += delegate { AddStandardSet(); };
@@ -126,6 +132,9 @@ namespace StartPack
                 SyncCards();
             };
             body.Controls.Add(cards);
+            toast = new Toast();
+            body.Controls.Add(toast);
+            body.Resize += delegate { if (toast.Visible) toast.Place(body); };
 
             // шапка
             header = new Panel { Dock = DockStyle.Top, Height = S(100) };
@@ -161,7 +170,10 @@ namespace StartPack
             new ToolTip().SetToolTip(btnHelp, "Что умеет Старт-пак и как им пользоваться (F1)");
             btnMore = IconBtn(Glyph.More, "Ещё: журнал и отчёт, уборка, связь, выход", delegate { ShowMoreMenu(); });
             btnSettings = IconBtn(Glyph.Settings, "Настройки: тема, трей, горячая клавиша, автозапуск", delegate { OpenSettings(); });
-            header.Controls.AddRange(new Control[] { logo, lblTitle, lblStatus, btnRunAll, btnUpdate, btnHelp, btnMore, btnSettings });
+            lblStatus.Visible = false;   // текст остаётся для журнала и самопроверки, видно его во всплывающей полоске
+            health = new HealthPill { Location = new Point(logo.Right + S(14), S(56)) };
+            health.Click += delegate { if (healthAction != null) healthAction(); };
+            header.Controls.AddRange(new Control[] { logo, lblTitle, lblStatus, health, btnRunAll, btnUpdate, btnHelp, btnMore, btnSettings });
             header.Resize += delegate { LayoutHeader(); };
 
             // строка: профиль слева, связь справа
@@ -263,6 +275,7 @@ namespace StartPack
                 right = btnUpdate.Left - S(10);
             }
             lblStatus.Width = Math.Max(S(60), right - lblStatus.Left - S(8));
+            if (health != null) health.Width = Math.Max(S(60), right - health.Left - S(8));
         }
 
         void LayoutBar()
@@ -430,6 +443,7 @@ namespace StartPack
 
         void SyncCards()
         {
+            if (VpnCtl.SortLast(cfg)) SaveCfg();   // разделы: обход → программы → VPN
             cards.Items = cfg.Items.ToList();
             PlaceStandardButton();
             foreach (Item gone in icons.Keys.Where(k => !cfg.Items.Contains(k)).ToList()) icons.Remove(gone);
@@ -474,9 +488,14 @@ namespace StartPack
             cards.Invalidate();
             UpdateTray();
             UpdateOverlay();
+            UpdateHealth();
         }
 
-        void Status(string s) { lblStatus.Text = s; }
+        void Status(string s)
+        {
+            lblStatus.Text = s;
+            if (toast != null && !string.IsNullOrEmpty(s) && IsHandleCreated && Visible) toast.Pop(s, body);
+        }
 
         // ---------------------------------------------------------------- как выглядит карточка
 
@@ -867,7 +886,7 @@ namespace StartPack
         void OpenSettings()
         {
             string request, file;
-            using (var f = new SettingsForm(cfg, () => { ApplyTheme(); SaveCfg(); }, () => { ApplyTray(); ApplyHotkey(); ApplyOverlay(); SaveCfg(); }))
+            using (var f = new SettingsForm(cfg, () => { ApplyTheme(); SaveCfg(); }, () => { ApplyTray(); ApplyHotkey(); ApplyOverlay(); cards.Compact = cfg.Compact; cards.Invalidate(); SaveCfg(); }))
             {
                 f.ShowDialog(this);
                 request = f.Request;
@@ -974,7 +993,6 @@ namespace StartPack
                 TryAutoClose();
                 return;
             }
-            Status("Нажмите «Запустить всё» или запускайте программы по одной.");
             MaybeShowAutostartTip();
             if (Core.LastRepairs.Count > 0)
                 Status("Нашёл заново и обновил пути: " + string.Join(", ", Core.LastRepairs) + ".");
