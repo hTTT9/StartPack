@@ -272,7 +272,7 @@ namespace StartPack
             ZapretCtl.ForgetServices();
             var svcs = ZapretCtl.Inside(task.Paths);
             if (svcs.Count == 0) return;
-            bool wasRunning = Core.RunningNames().Contains("winws");
+            bool wasRunning = Core.ZapretRunning();
             string bat = Core.Expand(task.Item.Path);
             if (dryRun) { Journal.Write("уборка", "(проверка) сняли бы " + ZapretCtl.Describe(svcs) + (wasRunning ? " и перезапустили zapret" : "")); return; }
             result.ForeColor = Theme.Current.TextDim;

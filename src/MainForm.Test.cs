@@ -30,7 +30,7 @@ namespace StartPack
             foreach (Item it in cfg.Items) Log("  после починки: " + it.Name + " → " + it.Path + (Core.PathExists(it.Path) ? "" : "  [НЕ НАЙДЕН]") + (it.Special == "spotify" ? " | hostsfix " + it.HostsFixDir : ""));
             RefreshVpn();
             Log("VPN: Happ подключён " + vpn.Happ + ", INCY подключён " + vpn.Incy + ", Koala открыта " + vpn.KoalaRunning + ", сервер Happ " + (happServerName ?? "-"));
-            Log("zapret и VPN: zapret работает = " + Core.RunningNames().Contains("winws") + ", VPN подключён = " + AnyVpnConnected() +
+            Log("zapret и VPN: zapret работает = " + Core.ZapretRunning() + ", VPN подключён = " + AnyVpnConnected() +
                 " (" + string.Join(", ", cfg.Items.Where(x => VpnCtl.IsVpn(x) && VpnCtl.IsConnected(x, vpn)).Select(x => x.Name)) + "), не держать вместе = " + cfg.ZapretPauseForVpn +
                 ", «Запустить всё» пропустит zapret = " + (cfg.ZapretPauseForVpn && cfg.Items.Any(v => v.Enabled && VpnCtl.IsVpn(v) && v.HappAutoConnect && Core.PathExists(v.Path))));
             HappPreset cap = HappCtl.Capture();
@@ -179,6 +179,15 @@ namespace StartPack
                 if (z != null) c.Items.Add(new Item { Name = "zapret без обновлений", Path = z.Path, ProcessName = "", Special = "incy" });
                 string warp = Detect.Warp();
                 if (warp != null) c.Items.Add(new Item { Name = "WARP без типа", Path = warp, ProcessName = "x" });
+                // zapret 2.0 (ядро zapret2, bin\winws2.exe): карточка со сброшенным типом и старым процессом winws
+                string z2 = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "startpack-test-zapret-discord-youtube-2.0.0");
+                System.IO.Directory.CreateDirectory(System.IO.Path.Combine(z2, "bin"));
+                System.IO.File.WriteAllText(System.IO.Path.Combine(z2, "service.bat"), "@echo off\r\nset \"LOCAL_VERSION=2.0.0\"\r\n");
+                System.IO.File.WriteAllText(System.IO.Path.Combine(z2, "general (ALT).bat"), "@echo off\r\n");
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(z2, "bin", "winws2.exe"), new byte[0]);
+                c.Items.Add(new Item { Name = "zapret 2.0 со сброшенным типом", Path = System.IO.Path.Combine(z2, "general (ALT).bat"), ProcessName = "winws" });
+                Log("zapret 2.0: папка узнаётся = " + Core.IsZapretDir(z2) + ", тип по файлу = " + (Core.KindFromPath(System.IO.Path.Combine(z2, "general (ALT).bat")) ?? "-") +
+                    ", версия = " + Core.ZapretVersion(z2) + ", zapret работает сейчас = " + Core.ZapretRunning());
                 foreach (Item i in c.Items) i.Normalize();
                 Core.Repair(c);
                 foreach (Item i in c.Items)

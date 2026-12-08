@@ -1114,7 +1114,7 @@ namespace StartPack
                 {
                     if (!it.Enabled) continue;
                     if (stopRun) { Journal.Write("запуск", "остановлено пользователем перед «" + it.Name + "»"); break; }
-                    if (vpnComing && it.UpdateKind == "zapret" && !Core.RunningNames().Contains("winws"))
+                    if (vpnComing && it.UpdateKind == "zapret" && !Core.ZapretRunning())
                     {
                         // вместе с VPN zapret ломает Discord и YouTube — его место займёт VPN
                         skippedZapret = it;

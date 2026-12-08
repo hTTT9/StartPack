@@ -289,11 +289,11 @@ namespace StartPack
         async Task PauseZapretForVpn(Item vpnItem)
         {
             Item z = ZapretItem();
-            if (!cfg.ZapretPauseForVpn || z == null || z.Busy || !Core.RunningNames().Contains("winws")) return;
+            if (!cfg.ZapretPauseForVpn || z == null || z.Busy || !Core.ZapretRunning()) return;
             Journal.Write("zapret", "останавливаю: подключён " + vpnItem.Name + " (вместе они ломают Discord и YouTube)");
             Status("Подключён " + vpnItem.Name + " — останавливаю zapret: вместе они ломают Discord и YouTube.");
             await ZapretStop(z);
-            if (!Core.RunningNames().Contains("winws"))
+            if (!Core.ZapretRunning())
             {
                 zapretPausedForVpn = true;
                 SetMsg(z, "на паузе, пока подключён VPN", false);
@@ -309,7 +309,7 @@ namespace StartPack
             if (AnyVpnConnected()) return;   // другой VPN ещё подключён
             zapretPausedForVpn = false;
             Item z = ZapretItem();
-            if (z == null || Core.RunningNames().Contains("winws")) return;
+            if (z == null || Core.ZapretRunning()) return;
             Journal.Write("zapret", "VPN отключён — запускаю zapret снова");
             int r = await RunOne(z, false);
             Status(r == 0 ? "VPN отключён — zapret снова работает." : "VPN отключён, но zapret не запустился — подробности на карточке.");
@@ -318,7 +318,7 @@ namespace StartPack
         // Раз в 2 секунды: VPN включили не из Старт-пака, а zapret работает — предупредить (один раз).
         void WatchVpnConflict()
         {
-            bool both = Core.RunningNames().Contains("winws") && AnyVpnConnected() && ZapretItem() != null;
+            bool both = Core.ZapretRunning() && AnyVpnConnected() && ZapretItem() != null;
             if (!both) { conflictNotified = false; return; }
             if (conflictNotified || testLog != null) return;
             conflictNotified = true;
@@ -329,7 +329,7 @@ namespace StartPack
                 Item z = ZapretItem();
                 if (z == null) return;
                 await ZapretStop(z);
-                if (!Core.RunningNames().Contains("winws")) { zapretPausedForVpn = true; SetMsg(z, "на паузе, пока подключён VPN", false); }
+                if (!Core.ZapretRunning()) { zapretPausedForVpn = true; SetMsg(z, "на паузе, пока подключён VPN", false); }
             };
             if (Visible)
             {
@@ -347,7 +347,7 @@ namespace StartPack
                 ZapretCtl.Stop();
                 it.Busy = true;
                 SetMsg(it, "останавливаю…", false);
-                bool stopped = await HappCtl.WaitFor(() => !Core.RunningNames().Contains("winws"), 10000);
+                bool stopped = await HappCtl.WaitFor(() => !Core.ZapretRunning(), 10000);
                 it.Busy = false;
                 SetMsg(it, stopped ? "остановлен" : "не остановился", !stopped);
                 Journal.Write("zapret", stopped ? "остановлен" : "не остановился");
@@ -365,7 +365,7 @@ namespace StartPack
                 it.Busy = true;
                 SetMsg(it, "перезапускаю…", false);
                 await Task.Delay(2500);
-                bool up = await HappCtl.WaitFor(() => Core.RunningNames().Contains("winws"), 20000);
+                bool up = await HappCtl.WaitFor(() => Core.ZapretRunning(), 20000);
                 it.Busy = false;
                 SetMsg(it, up ? null : "не запустился после перезапуска", !up);
                 Journal.Write("zapret", "перезапуск со стратегией " + ZapretCtl.Pretty(ZapretCtl.Current(it)) + (up ? ": работает" : ": не поднялся"));
@@ -396,7 +396,7 @@ namespace StartPack
             it.Path = Path.Combine(dir, bat);
             SaveCfg();
             Journal.Write("zapret", "стратегия → " + ZapretCtl.Pretty(bat));
-            if (Core.RunningNames().Contains("winws"))
+            if (Core.ZapretRunning())
             {
                 if (Ask("Перезапустить zapret?", "Стратегия «" + ZapretCtl.Pretty(bat) + "» выбрана. Перезапустить zapret, чтобы она заработала? Windows попросит права администратора.", "Перезапустить", "Позже"))
                     await ZapretRestart(it);
@@ -527,7 +527,7 @@ namespace StartPack
             Item z = cfg.Items.FirstOrDefault(i => i.UpdateKind == "zapret" && Core.PathExists(i.Path));
             NetTarget yt = netTargets.FirstOrDefault(t => t.Name == "YouTube"), dc = netTargets.FirstOrDefault(t => t.Name == "Discord");
             if (z == null || yt == null || dc == null) return;
-            if (!Core.RunningNames().Contains("winws")) return;                                  // zapret выключен — замер не про стратегию
+            if (!Core.ZapretRunning()) return;                                  // zapret выключен — замер не про стратегию
             if (cfg.Items.Any(v => VpnCtl.IsVpn(v) && VpnCtl.IsConnected(v, vpn))) return;       // через VPN — замер не про zapret
             if (yt.State != "ok" && yt.State != "fail" || dc.State != "ok" && dc.State != "fail") return;
             StrategyQuality.Put(z, new StrategyStat
@@ -724,7 +724,7 @@ namespace StartPack
             Journal.Write("обновления", "zapret " + ver + " поставлен в " + newDir);
             Log("zapret поставлен в " + newDir);
 
-            if (Core.RunningNames().Contains("winws") &&
+            if (Core.ZapretRunning() &&
                 Ask("Перезапустить zapret?", "zapret обновлён до " + ver + ". Перезапустить его сейчас на новой версии? Windows попросит права администратора.", "Перезапустить", "Позже"))
                 await ZapretRestart(it);
 

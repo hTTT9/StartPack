@@ -422,10 +422,10 @@ namespace StartPack
 
         public static string Current(Item it) { return Core.SafeFileName(Core.Expand(it.Path)); }
 
-        // Остановить zapret (winws работает с правами администратора — Windows спросит разрешение).
+        // Остановить zapret (winws/winws2 работает с правами администратора — Windows спросит разрешение).
         public static void Stop()
         {
-            var psi = new ProcessStartInfo("cmd.exe", "/c taskkill /F /IM winws.exe")
+            var psi = new ProcessStartInfo("cmd.exe", "/c " + Core.KillZapret)
             {
                 UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden
             };
@@ -527,7 +527,7 @@ namespace StartPack
         // Снять службы с правами администратора (Windows спросит разрешение) и, если нужно, запустить zapret заново.
         public static Process ResetServices(IEnumerable<Svc> svcs, string restartBat)
         {
-            string cmd = "taskkill /F /IM winws.exe >nul 2>&1 & " + ResetCmd(svcs) + "timeout /t 1 /nobreak >nul";
+            string cmd = Core.KillZapret + " >nul 2>&1 & " + ResetCmd(svcs) + "timeout /t 1 /nobreak >nul";
             if (!string.IsNullOrEmpty(restartBat)) cmd += " & call \"" + restartBat + "\"";
             var psi = new ProcessStartInfo("cmd.exe", "/c \"" + cmd + "\"")
             {

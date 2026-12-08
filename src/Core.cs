@@ -18,8 +18,8 @@ using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("Старт-пак")]
 [assembly: System.Reflection.AssemblyProduct("Старт-пак")]
-[assembly: System.Reflection.AssemblyVersion("3.9.3.0")]
-[assembly: System.Reflection.AssemblyFileVersion("3.9.3.0")]
+[assembly: System.Reflection.AssemblyVersion("3.9.4.0")]
+[assembly: System.Reflection.AssemblyFileVersion("3.9.4.0")]
 
 namespace StartPack
 {
@@ -263,7 +263,7 @@ namespace StartPack
         public const string Title = "Старт-пак";
         public const string IpsetNone = "203.0.113.113/32";
         public const int ConfigVersion = 6;
-        public const string Version = "3.9.3";
+        public const string Version = "3.9.4";
 
         public static bool FirstRun;
 
@@ -563,7 +563,7 @@ namespace StartPack
                     string dir = SafeDir(exe) ?? "";
                     if (kind == "zapret")
                     {
-                        // winws.exe лежит в <папка zapret>\bin
+                        // winws.exe / winws2.exe лежит в <папка zapret>\bin
                         string root = SafeDir(dir);
                         if (root == null) continue;
                         foreach (string bat in new[] { SafeFileName(oldPath), "general (ALT).bat", "general.bat" })
@@ -674,7 +674,7 @@ namespace StartPack
 
         public static string GuessProcess(string raw, string kind)
         {
-            if (kind == "zapret") return "winws";
+            if (kind == "zapret") return ZapretProc;
             string p = Expand(raw);
             if (p.Length == 0 || IsShell(p)) return "";
             string ext = (Path.GetExtension(p) ?? "").ToLowerInvariant();
@@ -722,7 +722,7 @@ namespace StartPack
             if (ext == ".bat" || ext == ".cmd")
             {
                 string d = SafeDir(p);
-                return d != null && File.Exists(Path.Combine(d, "service.bat")) && File.Exists(Path.Combine(d, "bin", "winws.exe")) ? "zapret" : null;
+                return d != null && IsZapretDir(d) ? "zapret" : null;
             }
             if (ext == ".exe" && f.StartsWith("TgWsProxy", StringComparison.OrdinalIgnoreCase)) return "tgws";
             switch (f.ToLowerInvariant())
@@ -755,7 +755,7 @@ namespace StartPack
             string sp = SpecialOf(kind), upd = "", repo = "", asset = "", proc = it.ProcessName;
             switch (kind)
             {
-                case "zapret": upd = "zapret"; repo = KnownRepos[0]; proc = "winws"; break;
+                case "zapret": upd = "zapret"; repo = KnownRepos[0]; proc = ZapretProc; break;
                 case "tgws": upd = "github-exe"; repo = KnownRepos[1]; asset = "TgWsProxy_windows.exe"; proc = Path.GetFileNameWithoutExtension(Expand(it.Path)); break;
                 case "spotify": proc = "Spotify"; break;
                 case "telegram": proc = "Telegram"; break;
@@ -819,6 +819,21 @@ namespace StartPack
             finally { CloseHandle(h); }
         }
 
+        // zapret Flowseal: до 2.0 — bin\winws.exe, с 2.0 (ядро zapret2) — bin\winws2.exe.
+        public static readonly string[] ZapretExes = { "winws", "winws2" };
+        public const string ZapretProc = "winws,winws2";
+        public const string KillZapret = "taskkill /F /IM winws.exe /IM winws2.exe";
+
+        public static bool ZapretRunning() { return ZapretRunning(RunningNames()); }
+        public static bool ZapretRunning(HashSet<string> running) { return ZapretExes.Any(running.Contains); }
+
+        // Папка zapret — по содержимому: service.bat и программа обхода в bin.
+        public static bool IsZapretDir(string d)
+        {
+            if (string.IsNullOrEmpty(d) || !File.Exists(Path.Combine(d, "service.bat"))) return false;
+            return ZapretExes.Any(n => File.Exists(Path.Combine(d, "bin", n + ".exe")));
+        }
+
         public static HashSet<string> RunningNames()
         {
             var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -871,7 +886,7 @@ namespace StartPack
             using (Process.Start(psi)) { }
         }
 
-        // Перезапуск zapret: закрыть winws и запустить .bat — одним запросом прав администратора.
+        // Перезапуск zapret: закрыть winws/winws2 и запустить .bat — одним запросом прав администратора.
         public static void RestartZapret(string bat)
         {
             // драйвер WinDivert / служба zapret из другой (старой) папки — снять, иначе новый zapret работает со старым драйвером
@@ -879,7 +894,7 @@ namespace StartPack
             if (foreign.Count > 0) Journal.Write("zapret", "снимаю " + ZapretCtl.Describe(foreign));
             ZapretCtl.ForgetServices();
             var psi = new ProcessStartInfo("cmd.exe",
-                "/c \"taskkill /F /IM winws.exe >nul 2>&1 & " + ZapretCtl.ResetCmd(foreign) + "timeout /t 2 /nobreak >nul & call \"" + bat + "\"\"");
+                "/c \"" + KillZapret + " >nul 2>&1 & " + ZapretCtl.ResetCmd(foreign) + "timeout /t 2 /nobreak >nul & call \"" + bat + "\"\"");
             psi.UseShellExecute = true;
             psi.Verb = "runas";
             psi.WorkingDirectory = Path.GetDirectoryName(bat);
@@ -1334,9 +1349,9 @@ namespace StartPack
 
         public static void ForgetZapret() { zapretCache = null; }
 
-        // Все папки zapret на ПК — по содержимому (service.bat + bin\winws.exe), а не по названию:
+        // Все папки zapret на ПК — по содержимому (service.bat + bin\winws.exe или winws2.exe), а не по названию:
         // рабочий стол (и с OneDrive), загрузки, документы, папка пользователя, корни дисков — на 2 уровня вглубь;
-        // плюс папка запущенного winws и папки, на которые указывают службы zapret.
+        // плюс папка запущенного winws/winws2 и папки, на которые указывают службы zapret.
         // Порядок: сначала самая новая версия, при равных — самая свежая папка.
         public static List<ZapretFound> ZapretAll()
         {
@@ -1363,7 +1378,7 @@ namespace StartPack
             catch { }
             try
             {
-                foreach (Process pr in Process.GetProcessesByName("winws"))
+                foreach (Process pr in Core.ZapretExes.SelectMany(n => Process.GetProcessesByName(n)))
                 {
                     try { add(Core.SafeDir(Core.SafeDir(Core.ProcessPath(pr.Id)))); } catch { }
                     pr.Dispose();
@@ -1390,7 +1405,7 @@ namespace StartPack
 
         static bool IsZapretRoot(string d)
         {
-            return File.Exists(Path.Combine(d, "service.bat")) && File.Exists(Path.Combine(d, "bin", "winws.exe"));
+            return Core.IsZapretDir(d);
         }
 
         static readonly string[] SkipDirs = { "Windows", "$Recycle.Bin", "System Volume Information", "ProgramData", "AppData", "node_modules", ".git", "WindowsApps", "Recovery", "PerfLogs" };
@@ -1547,7 +1562,7 @@ namespace StartPack
         {
             return new Item
             {
-                Name = "zapret (Discord и YouTube)", Path = bat, ProcessName = "winws", Admin = true, Delay = 2, Watch = true,
+                Name = "zapret (Discord и YouTube)", Path = bat, ProcessName = Core.ZapretProc, Admin = true, Delay = 2, Watch = true,
                 UpdateKind = "zapret", Repo = "Flowseal/zapret-discord-youtube"
             };
         }
