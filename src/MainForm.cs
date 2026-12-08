@@ -842,6 +842,7 @@ namespace StartPack
                 su.Font = Fonts.Semi(10f);
                 m.Items.Add(new ToolStripSeparator());
             }
+            Menus.Add(m.Items, "Что нового в " + Core.Version, Glyph.Star, delegate { ShowWhatsNew(WhatsNew.Releases.Where(r => r.Version == Core.Version).ToList(), false); });
             Menus.Add(m.Items, "Журнал и отчёт", "", delegate { ShowJournal(); });
             Menus.Add(m.Items, "Установить программы", Glyph.Download, delegate { ShowInstalls(); });
             Menus.Add(m.Items, "Найти программы заново", Glyph.Search, delegate { FindAgain(); });
@@ -983,6 +984,7 @@ namespace StartPack
                 if (missing.Count > 0) Status("Не установлены: " + string.Join(", ", missing) + " — кнопка «Установить» на карточке или «С сайта» в «⋯».");
             }
             if (SelfUpdate.JustUpdated) Status("Старт-пак обновлён до " + Core.Version + " — список программ и настройки на месте.");
+            MaybeShowWhatsNew();
             if (cfg.CheckUpdatesOnStart) { await CheckSelfUpdate(false); await CheckUpdates(false); }
             if (cfg.NetCheck) await CheckNet(false);
             await CheckAllHosts();

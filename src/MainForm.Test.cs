@@ -267,6 +267,41 @@ namespace StartPack
                 Snap(this, testLog + ".diag-main.png");
             }
 
+            if (Env("STARTPACK_TEST_NEWS"))
+            {
+                // «Что нового», знакомство, «Вышла новая версия» — в обеих темах
+                Log((WhatsNew.Since("3.9.3").Count == 1 && WhatsNew.Since(Core.Version).Count == 0 && WhatsNew.Current != null ? "ок  " : "ОШИБКА ") +
+                    "«Что нового» после обновления с 3.9.3: выпусков " + WhatsNew.Since("3.9.3").Count + ", новинок " + WhatsNew.Since("3.9.3").Sum(r => r.Items.Count));
+                string notes = "- Первая новинка с **жирным** словом.\n- Вторая новинка, [ссылка](https://example.com).\n\nКак установить: скачайте архив.";
+                var parsed = WhatsNew.FromNotes(notes);
+                Log((parsed.Count == 2 && parsed[0].Short == "Первая новинка с жирным словом." && parsed[1].Short == "Вторая новинка, ссылка." ? "ок  " : "ОШИБКА ") +
+                    "строки выпуска с GitHub: " + string.Join(" | ", parsed.Select(x => x.Short)));
+                string startTheme = Theme.Current.Dark ? "dark" : "light";
+                foreach (string th in new[] { startTheme, startTheme == "dark" ? "light" : "dark" })
+                {
+                    Theme.Apply(th);
+                    ApplyTheme();
+                    List<NewsItem> items = WhatsNew.Current.Items;
+                    string sub = "Старт-пак обновлён до " + Core.Version + " — список программ и настройки на месте. Нажмите «Подробнее», чтобы узнать, как пользоваться новым.";
+                    using (var f = new WhatsNewForm("Что нового в " + Core.Version, sub, items, "Понятно", null, "Все изменения на GitHub", SelfUpdate.ReleasesPage))
+                        SnapDialog(f, testLog + ".news-" + th + ".png");
+                    using (var f = new WhatsNewForm("Что нового в " + Core.Version, sub, items, "Понятно", null, "Все изменения на GitHub", SelfUpdate.ReleasesPage))
+                    {
+                        f.ShowDetail(0);
+                        SnapDialog(f, testLog + ".news-detail-" + th + ".png");
+                    }
+                    using (var f = new WhatsNewForm("Добро пожаловать в Старт-пак", "Старт-пак запускает нужные программы одной кнопкой и следит, чтобы YouTube, Discord, Telegram и Spotify работали. Пять вещей, которые стоит знать:",
+                        WhatsNew.Welcome, "Начать", null, null, null))
+                        SnapDialog(f, testLog + ".welcome-" + th + ".png");
+                    using (var f = new WhatsNewForm("Вышел Старт-пак 3.9.5", "У вас " + Core.Version + ". Обновление займёт несколько секунд: Старт-пак скачает новую версию с GitHub, проверит её и перезапустится. Список программ и настройки сохранятся.",
+                        WhatsNew.FromNotes(notes), "Обновить сейчас", "Позже", "Подробнее на GitHub", SelfUpdate.ReleasesPage))
+                        SnapDialog(f, testLog + ".update-offer-" + th + ".png");
+                }
+                Theme.Apply(cfg.Theme);
+                ApplyTheme();
+                Log("окна «Что нового» сняты в двух темах");
+            }
+
             if (Env("STARTPACK_TEST_BYEDPI"))
             {
                 // обход для выбранных программ: установка, подходящие программы, параметры запуска, работа прокси

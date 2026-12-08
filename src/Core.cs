@@ -185,6 +185,8 @@ namespace StartPack
         public bool ZapretPauseForVpn { get; set; }   // пока подключён VPN, zapret выключен (вместе они ломают Discord и YouTube)
         public int AutorunDelay { get; set; }    // секунд ожидания перед «Запустить всё» при входе в Windows
         public bool UpdateNotify { get; set; }   // напоминать об обновлениях из трея
+        public string SeenVersion { get; set; }  // «Что нового» уже показано для этой версии
+        public string OfferedVersion { get; set; }   // окно «Вышла новая версия» уже показано для этой версии
         public string ActiveProfile { get; set; }
         public List<Profile> Profiles { get; set; }
         public int WinX { get; set; }

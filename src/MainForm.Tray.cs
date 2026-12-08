@@ -114,6 +114,7 @@ namespace StartPack
             Activate();
             BringToFront();
             MaybeShowAutostartTip();
+            BeginInvoke(new Action(MaybeShowWhatsNew));
         }
 
         void HideToTray()

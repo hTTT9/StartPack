@@ -153,10 +153,21 @@ namespace StartPack
                     return false;
                 }
             }
-            // Уже открыта не нами: Chromium не возьмёт прокси у второго запуска — нужно закрыть и открыть заново.
-            if (Core.IsRunning(it, running) && !openedViaBypass.Contains(it) && !inSequence)
+            // Уже открыта не нами (сама при входе в Windows, Edge в фоне): Chromium не возьмёт прокси у второго запуска.
+            if (Core.IsRunning(it, running) && !openedViaBypass.Contains(it))
             {
-                if (!Ask("«" + it.Name + "» уже открыта", "Она открыта без обхода. Чтобы она пошла через ByeDPI, её нужно закрыть и открыть заново из Старт-пака — браузер обычно восстанавливает вкладки сам.", "Закрыть и открыть через обход", "Отмена"))
+                if (inSequence)
+                {
+                    // «Запустить всё»: Discord перезапускаем сами (он только что стартовал), браузер с вкладками — не трогаем
+                    if (Bypass.ProxyKind(it) != "discord")
+                    {
+                        SetMsg(it, "открыта без обхода — закройте её и нажмите «Запустить»", true);
+                        Journal.Write("обход", it.Name + ": уже открыта без обхода, не трогаю");
+                        return false;
+                    }
+                    Journal.Write("обход", it.Name + ": открыта без обхода — перезапускаю через ByeDPI");
+                }
+                else if (!Ask("«" + it.Name + "» уже открыта", "Она открыта без обхода (или работает в фоне). Чтобы она пошла через ByeDPI, её нужно закрыть и открыть заново из Старт-пака — браузер обычно восстанавливает вкладки сам.", "Закрыть и открыть через обход", "Отмена"))
                     return false;
                 await StopItem(it);
                 await HappCtl.WaitFor(() => !Core.IsRunning(it, Core.RunningNames()), 8000);

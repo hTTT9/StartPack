@@ -647,6 +647,7 @@ namespace StartPack
                         Journal.Write("обновление", "доступен Старт-пак " + i.Version);
                         if (!Visible && cfg.UpdateNotify) Notify("Вышел Старт-пак " + i.Version, "Нажмите, чтобы открыть и обновить.", ShowFromTray);
                     }
+                    if (!manual) await OfferSelfUpdate(i);
                 }
                 else if (manual) Status(i == null ? "На GitHub пока нет выпусков Старт-пака." : "У вас последняя версия Старт-пака (" + Core.Version + ").");
             }
@@ -656,7 +657,7 @@ namespace StartPack
             }
         }
 
-        async Task RunSelfUpdate()
+        async Task RunSelfUpdate(bool confirmed = false)
         {
             SelfUpdate.Info i = SelfUpdate.Last;
             if (i == null || !i.Newer || i.ExeUrl == null)
@@ -665,7 +666,7 @@ namespace StartPack
                 return;
             }
             string notes = string.IsNullOrEmpty(i.Notes) ? "" : (i.Notes.Length > 600 ? i.Notes.Substring(0, 600) + "…" : i.Notes) + "\n\n";
-            if (!Ask("Обновить Старт-пак до " + i.Version + "?", notes + "Старт-пак скачает новую версию с GitHub, проверит контрольную сумму и перезапустится. Список программ и настройки сохранятся.", "Обновить", "Позже")) return;
+            if (!confirmed && !Ask("Обновить Старт-пак до " + i.Version + "?", notes + "Старт-пак скачает новую версию с GitHub, проверит контрольную сумму и перезапустится. Список программ и настройки сохранятся.", "Обновить", "Позже")) return;
             string file = SelfUpdate.TempFile(i);
             try { await DownloadUi("Старт-пак " + i.Version, i.ExeUrl, file, null); }
             catch (OperationCanceledException) { Status("Обновление Старт-пака отменено."); return; }
