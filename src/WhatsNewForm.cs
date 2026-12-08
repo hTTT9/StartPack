@@ -74,6 +74,7 @@ namespace StartPack
                 list.Controls.Add(sub);
             }
             for (int i = 0; i < items.Count; i++) list.Controls.Add(Card(items[i], i));
+            list.Controls.Add(EndSpacer());   // прокрутка в Windows не учитывает отступ снизу — иначе последняя карточка уходит под кнопки
 
             Controls.Add(list);
             Controls.Add(detail);
@@ -98,6 +99,16 @@ namespace StartPack
             }
             if (link != null) link.Location = new Point(S(16), y);
         }
+
+        // для самопроверки: прокрутить список до конца и сказать, видна ли нижняя граница последней карточки
+        public bool ScrollListToEnd()
+        {
+            list.AutoScrollPosition = new Point(0, list.DisplayRectangle.Height);
+            Control last = list.Controls.Cast<Control>().LastOrDefault(c => c is TableLayoutPanel);
+            return last != null && last.Bottom <= list.ClientSize.Height;
+        }
+
+        Control EndSpacer() { return new Panel { Height = S(14), Width = S(10), Margin = new Padding(0), BackColor = Color.Transparent }; }
 
         FlowLayoutPanel Page()
         {
@@ -199,6 +210,7 @@ namespace StartPack
                     detail.Controls.Add(r);
                 }
             }
+            detail.Controls.Add(EndSpacer());
             detail.ResumeLayout();
             list.Visible = false;
             detail.Visible = true;

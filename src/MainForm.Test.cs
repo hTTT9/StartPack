@@ -341,6 +341,19 @@ namespace StartPack
                         SnapDialog(f, testLog + ".news-" + th + ".png");
                     using (var f = new WhatsNewForm("Что нового в " + Core.Version, sub, items, "Понятно", null, "Все изменения на GitHub", SelfUpdate.ReleasesPage))
                     {
+                        f.StartPosition = FormStartPosition.Manual;
+                        f.Location = new Point(Left + S(40), Top + S(30));
+                        f.Opacity = 0.01;
+                        f.Show(this);
+                        Application.DoEvents();
+                        bool fits = f.ScrollListToEnd();
+                        Application.DoEvents();
+                        Log((fits ? "ок  " : "ОШИБКА ") + "«Что нового» прокручено до конца: последняя карточка видна целиком");
+                        Snap(f, testLog + ".news-bottom-" + th + ".png");
+                        f.Close();
+                    }
+                    using (var f = new WhatsNewForm("Что нового в " + Core.Version, sub, items, "Понятно", null, "Все изменения на GitHub", SelfUpdate.ReleasesPage))
+                    {
                         f.ShowDetail(0);
                         SnapDialog(f, testLog + ".news-detail-" + th + ".png");
                     }
