@@ -173,6 +173,13 @@ namespace StartPack
         public bool Hotkey { get; set; }         // Ctrl+Alt+S — запустить всё
         public bool NetCheck { get; set; }       // проверять связь после запуска
         public bool Overlay { get; set; }        // маленький оверлей поверх окон
+        public bool Tiles { get; set; }
+        public bool HideNetwork { get; set; }
+        public bool ReduceMotion { get; set; }
+        public int AccentRgb { get; set; }
+        public int CardSize { get; set; }
+        public int CardText { get; set; }
+        public int Corners { get; set; }
         public bool Compact { get; set; }        // компактный список: ниже карточки
         public List<string> FoldedSections { get; set; }
         public Dictionary<string, string> SectionIcons { get; set; }

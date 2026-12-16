@@ -599,7 +599,7 @@ namespace StartPack
 
     // ---------------------------------------------------------------- настройки
 
-    public class SettingsForm : ThemedForm
+    public partial class SettingsForm : ThemedForm
     {
         readonly Config cfg;
         readonly Action onTheme, onChange;
@@ -645,9 +645,8 @@ namespace StartPack
             }
             t.Controls.Add(themes);
             MarkTheme();
-            t.Controls.Add(Sec("СПИСОК", false));
-            AddToggle(t, "Компактный список", "Карточки ниже и мельче — помещается больше программ. Удобно на ноутбуке.", cfg.Compact,
-                on => { cfg.Compact = on; Changed(); return true; });
+            var appearance = NewPage();
+            BuildAppearance(appearance);
             t.Controls.Add(Sec("ОВЕРЛЕЙ", false));
             AddToggle(t, "Показывать оверлей поверх окон", "Маленькая панель: что запущено, VPN и связь. Ctrl+Alt+O — показать/скрыть.", cfg.Overlay,
                 on => { cfg.Overlay = on; Changed(); return true; });
@@ -785,9 +784,9 @@ namespace StartPack
                 t.Controls.Add(thanks);
             }
 
-            FinishPages(nav, host, new[] { "Вид", "Запуск", "Обход и связь", "Обновления", "Данные" },
-                new[] { Glyph.Eye, Glyph.Play, Glyph.Shield, Glyph.Download, Glyph.Save },
-                new[] { pView, pLaunch, pNet, pUpd, pData });
+            FinishPages(nav, host, new[] { "Вид", "Оформление", "Запуск", "Обход и связь", "Обновления", "Данные" },
+                new[] { Glyph.Eye, Glyph.Edit, Glyph.Play, Glyph.Shield, Glyph.Download, Glyph.Save },
+                new[] { pView, appearance, pLaunch, pNet, pUpd, pData });
 
             var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, S(20), 0, 0) };
             var done = new FlatBtn("Готово", BtnKind.Primary, null) { DialogResult = DialogResult.OK };

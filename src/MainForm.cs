@@ -34,18 +34,18 @@ namespace StartPack
         Panel header, bar, footer, body;
         PictureBox logo;
         Label lblTitle, lblStatus, lblCount, lblHint;
-        FlatBtn btnRunAll, btnUpdate, btnSettings, btnHelp, btnMore, btnAdd, btnProfile;
+        FlatBtn btnRunAll, btnUpdate, btnSettings, btnMore, btnAdd, btnProfile;
         NetBar netBar;
         FlatBtn btnPing;
         bool demo;   // снимок для README: без личных подробностей
         Toggle autoToggle, ovToggle;
-        FlatBtn btnOvSettings, btnThanks;
+        FlatBtn btnOvSettings;
         bool syncingAuto, syncingOv;
         Callout autoTip;
         CardList cards;
         HealthPill health;
         FlatBtn compactBtn;
-        StarButton starBtn;
+
         Toast toast;
         Action healthAction;
         System.Windows.Forms.Timer timer;
@@ -73,6 +73,7 @@ namespace StartPack
             KeyDown += (s, e) => { if (e.KeyCode == Keys.F1) { ShowHelp(); e.Handled = true; } };
 
             foreach (Item it in cfg.Items) Core.AdoptNewestZapret(it);
+            Theme.AccentRgb = cfg.AccentRgb; Theme.Motion = !cfg.ReduceMotion; Theme.Apply(cfg.Theme);
             BuildUi();
             ApplyTray();
             RefreshState();
@@ -108,7 +109,7 @@ namespace StartPack
             cards.LinkClick += OpenCredit;
             cards.SectionClick += ShowSectionMenu;
             cards.BadgeOf = it => it.ViaBypass && Bypass.ProxyKind(it) != null;
-            cards.Compact = cfg.Compact;
+            cards.Style(cfg);
             btnStandard = new FlatBtn("Стандартный набор", BtnKind.Primary, Glyph.Star) { Visible = false };
             btnStandard.Fit();
             btnStandard.Click += delegate { AddStandardSet(); };
@@ -132,6 +133,7 @@ namespace StartPack
             cards.Activate += EditItem;
             cards.Reorder += (from, to) =>
             {
+                cards.Transition();
                 Item moved = cfg.Items[from];
                 cfg.Items.RemoveAt(from);
                 cfg.Items.Insert(to, moved);
@@ -170,17 +172,12 @@ namespace StartPack
             btnUpdate.Fit();
             btnUpdate.Height = S(44);
             btnUpdate.Click += async delegate { await UpdateAll(); };
-            btnHelp = new FlatBtn("Возможности", BtnKind.Secondary, "\uE82F");
-            btnHelp.Fit();
-            btnHelp.Height = S(44);
-            btnHelp.Click += delegate { ShowHelp(); };
-            new ToolTip().SetToolTip(btnHelp, "Что умеет Старт-пак и как им пользоваться (F1)");
             btnMore = IconBtn(Glyph.More, "Ещё: журнал и отчёт, уборка, связь, выход", delegate { ShowMoreMenu(); });
             btnSettings = IconBtn(Glyph.Settings, "Настройки: тема, трей, горячая клавиша, автозапуск", delegate { OpenSettings(); });
             lblStatus.Visible = false;   // текст остаётся для журнала и самопроверки, видно его во всплывающей полоске
             health = new HealthPill { Location = new Point(logo.Right + S(14), S(56)) };
             health.Click += delegate { if (healthAction != null) healthAction(); };
-            header.Controls.AddRange(new Control[] { logo, lblTitle, lblStatus, health, btnRunAll, btnUpdate, btnHelp, btnMore, btnSettings });
+            header.Controls.AddRange(new Control[] { logo, lblTitle, lblStatus, health, btnRunAll, btnUpdate, btnMore, btnSettings });
             header.Resize += delegate { LayoutHeader(); };
 
             // строка: профиль слева, связь справа
@@ -201,7 +198,7 @@ namespace StartPack
             compactBtn = new FlatBtn("", BtnKind.Ghost, cfg.Compact ? "" : "");
             compactBtn.Fit();
             compactBtn.Size = new Size(S(36), S(36));
-            compactBtn.Click += delegate { SetCompact(!cfg.Compact); };
+            compactBtn.Click += delegate { ShowViewMenu(); };
             compactTip = new ToolTip();
             bar.Controls.Add(compactBtn);
             groupBtn = new FlatBtn("Разделы", BtnKind.Secondary, Glyph.Folder) { Compact = true };
@@ -245,17 +242,9 @@ namespace StartPack
             btnOvSettings.Size = new Size(S(32), S(32));
             btnOvSettings.Click += delegate { ShowOverlaySettings(); };
             new ToolTip().SetToolTip(btnOvSettings, "Настроить оверлей: что показывать, размер, прозрачность, угол экрана");
-            btnThanks = new FlatBtn("", BtnKind.Ghost, Glyph.Heart);
-            btnThanks.Fit();
-            btnThanks.Size = new Size(S(36), S(36));
-            btnThanks.Click += delegate { using (var f = new DonateForm(cfg)) f.ShowDialog(this); };
-            new ToolTip().SetToolTip(btnThanks, "Нравится Старт-пак? Поблагодарить автора");
             new ToolTip().SetToolTip(btnAdd, "Готовые пункты, программы из «Пуска» и запущенные. Можно и перетащить файл в окно");
             lblHint.Visible = false;
-            starBtn = new StarButton("Звезда на GitHub");
-            starBtn.Click += delegate { StarProject(); };
-            new ToolTip().SetToolTip(starBtn, "Нравится Старт-пак? Поставьте звезду на GitHub — это бесплатно и помогает проекту найти новых людей.");
-            footer.Controls.AddRange(new Control[] { btnAdd, btnThanks, starBtn, lblHint, lblCount, ovToggle, btnOvSettings, autoToggle });
+            footer.Controls.AddRange(new Control[] { btnAdd, lblHint, lblCount, ovToggle, btnOvSettings, autoToggle });
             footer.Resize += delegate { LayoutFooter(); };
 
             Controls.Add(body);
@@ -288,17 +277,6 @@ namespace StartPack
                 right = b.Left - S(2);
             }
             right -= S(6);
-            // При доступном обновлении оставляем место для названия и статуса.
-            string helpText = btnUpdate.Visible && header.Width < S(940) ? "" : "Возможности";
-            if (btnHelp.Text != helpText)
-            {
-                btnHelp.Text = helpText;
-                btnHelp.Fit();
-                btnHelp.Height = S(44);
-                if (helpText.Length == 0) btnHelp.Width = S(44);
-            }
-            btnHelp.Location = new Point(right - btnHelp.Width, y);
-            right = btnHelp.Left - S(2);
             right -= S(8);
             btnRunAll.Location = new Point(right - btnRunAll.Width, y);
             right = btnRunAll.Left - S(10);
@@ -324,7 +302,8 @@ namespace StartPack
             netBar.Invalidate();
             if (btnPing != null)
             {
-                btnPing.Visible = !searchOpen && netBar.Targets.Count > 0;
+                netBar.Visible = !searchOpen && !cfg.HideNetwork && netBar.Targets.Count > 0;
+                btnPing.Visible = !searchOpen && !cfg.HideNetwork && netBar.Targets.Count > 0;
                 btnPing.Enabled = !netChecking;
                 btnPing.Location = new Point(netBar.Left - S(4) - btnPing.Width, S(8));
             }
@@ -335,17 +314,10 @@ namespace StartPack
             int cy = footer.Height / 2;
             Func<Control, int> top = c => cy - c.Height / 2;
             btnAdd.Location = new Point(S(24), top(btnAdd));
-            btnThanks.Visible = Core.HasDonate(cfg);
-            btnThanks.Location = new Point(btnAdd.Right + S(8), top(btnThanks));
-            starBtn.Location = new Point((btnThanks.Visible ? btnThanks.Right : btnAdd.Right) + S(10), top(starBtn));
             autoToggle.Location = new Point(footer.Width - S(24) - autoToggle.Width, top(autoToggle));
             btnOvSettings.Location = new Point(autoToggle.Left - S(28) - btnOvSettings.Width, top(btnOvSettings));
             ovToggle.Location = new Point(btnOvSettings.Left - S(4) - ovToggle.Width, top(ovToggle));
-            int starSpace = ovToggle.Left - starBtn.Left - S(12);
-            starBtn.Text = starSpace >= S(170) ? "Звезда на GitHub" : "GitHub";
-            starBtn.Width = TextRenderer.MeasureText(starBtn.Text, Fonts.Semi(9.5f), Size.Empty, TextFormatFlags.NoPadding).Width + S(52);
-            // счётчик — посередине свободного места между левой и правой группой
-            int leftEdge = starBtn.Right + S(16), rightEdge = ovToggle.Left - S(16);
+            int leftEdge = btnAdd.Right + S(16), rightEdge = ovToggle.Left - S(16);
             lblCount.Location = new Point(leftEdge + (rightEdge - leftEdge - lblCount.Width) / 2, top(lblCount));
             lblCount.Visible = rightEdge - leftEdge >= lblCount.Width;
             lblHint.Visible = false;
@@ -423,9 +395,9 @@ namespace StartPack
             n.WinX = cfg.WinX; n.WinY = cfg.WinY; n.WinW = cfg.WinW; n.WinH = cfg.WinH;
             cfg = n;
             SaveCfg();
-            Theme.Apply(cfg.Theme);
+            Sections.Configure(cfg);
             icons.Clear();
-            ApplyTheme();
+            ApplyLook();
             ApplyTray();
             ApplyHotkey();
             ApplyOverlay();
@@ -662,8 +634,18 @@ namespace StartPack
         void ShowItemMenu(Item it, Point at)
         {
             ContextMenuStrip m = Menus.New();
-            if (Describe(it).Running) Menus.Add(m.Items, "Остановить", Glyph.Stop, async delegate { await StopItem(it); });
-            else Menus.Add(m.Items, "Запустить", Glyph.Play, async delegate { await RunSelected(it); });
+            CardInfo info = Describe(it);
+            Menus.Add(m.Items, "Подробности…", Glyph.Eye, delegate {
+                Tell(it.Name, string.Join("\n", new[] { info.Status, info.Detail, info.Tip, it.Path }.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct()));
+            });
+            if (info.Link != null) Menus.Add(m.Items,"Проект на GitHub",Glyph.Star,delegate { OpenCredit(it); });
+            foreach(var chip in info.Chips.Where(x=>x.Key=="cancel" || x.Key=="zapretsvc"))
+            {
+                string key=chip.Key;
+                Menus.Add(m.Items,chip.Value,Glyph.App,async delegate { await OnChip(it,key); });
+            }
+            if (info.Running) Menus.Add(m.Items, "Остановить", Glyph.Stop, async delegate { await StopItem(it); });
+            else if (info.Action != null) Menus.Add(m.Items, "Запустить", Glyph.Play, async delegate { await RunSelected(it); });
             if (it.UpdateAvailable && !it.Busy && Core.PathExists(it.Path))
                 Menus.Add(m.Items, "Обновить до " + Core.CleanTag(it.LatestTag), Glyph.Download, async delegate { await UpdateItem(it); });
 
@@ -926,9 +908,9 @@ namespace StartPack
             Menus.Add(m.Items, "Настроить оверлей", "", delegate { ShowOverlaySettings(); });
             Menus.Add(m.Items, "Проверить обновления", Glyph.Refresh, async delegate { await CheckUpdates(true); });
             Menus.Add(m.Items, "Справка", "", delegate { ShowHelp(); });
-            Menus.Add(m.Items, "Страница проекта на GitHub", Glyph.Web, delegate { try { Core.ShellOpen(SelfUpdate.Page); } catch { } });
-            if (Core.HasDonate(cfg))
-                Menus.Add(m.Items, "Поблагодарить автора", Glyph.Heart, delegate { ShowDonate(); });
+            var about = Menus.Add(m.Items, "О проекте", Glyph.Heart, null);
+            Menus.Add(about.DropDownItems, "Старт-пак " + Core.Version + " на GitHub", Glyph.Star, delegate { StarProject(); });
+            if (Core.HasDonate(cfg)) Menus.Add(about.DropDownItems, "Поблагодарить автора", Glyph.Heart, delegate { ShowDonate(); });
             if (cfg.Tray)
             {
                 m.Items.Add(new ToolStripSeparator());
@@ -938,11 +920,12 @@ namespace StartPack
             m.Show(btnMore, new Point(btnMore.Width - S(260), btnMore.Height));
         }
 
-        void OpenSettings()
+        void OpenSettings(bool appearance = false)
         {
             string request, file;
-            using (var f = new SettingsForm(cfg, () => { ApplyTheme(); SaveCfg(); }, () => { ApplyTray(); ApplyHotkey(); ApplyOverlay(); cards.Compact = cfg.Compact; cards.Invalidate(); MarkCompactBtn(); SaveCfg(); }))
+            using (var f = new SettingsForm(cfg, () => { ApplyLook(); SaveCfg(); }, () => { ApplyTray(); ApplyHotkey(); ApplyOverlay(); ApplyLook(); SaveCfg(); }))
             {
+                if (appearance) f.SelectTab(1);
                 f.ShowDialog(this);
                 request = f.Request;
                 file = f.RequestFile;

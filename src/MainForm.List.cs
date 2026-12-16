@@ -13,6 +13,39 @@ namespace StartPack
         TextField searchField;
         bool searchOpen, onlyRunning;
 
+        void ApplyLook()
+        {
+            Theme.AccentRgb = cfg.AccentRgb;
+            Theme.Motion = !cfg.ReduceMotion;
+            Theme.Apply(cfg.Theme);
+            cards.Style(cfg);
+            MarkCompactBtn();
+            LayoutBar();
+            ApplyTheme();
+        }
+
+        void ShowViewMenu()
+        {
+            var m = Menus.New();
+            m.ShowCheckMargin = true;
+            foreach (string view in new[] { "Список", "Компактный", "Плитки" })
+            {
+                string v = view;
+                Menus.Add(m.Items, v, null, delegate {
+                    cfg.Compact = v == "Компактный";
+                    cfg.Tiles = v == "Плитки";
+                    ApplyLook(); SaveCfg();
+                }).Checked = v == (cfg.Tiles ? "Плитки" : cfg.Compact ? "Компактный" : "Список");
+            }
+            m.Items.Add(new ToolStripSeparator());
+            Menus.Add(m.Items, "Показывать связь", null, delegate {
+                cfg.HideNetwork = !cfg.HideNetwork; LayoutBar(); SaveCfg();
+            }).Checked = !cfg.HideNetwork;
+            Menus.Add(m.Items, "Персонализация…", Glyph.Settings, delegate { OpenSettings(true); });
+            lastMenu = m;
+            m.Show(compactBtn, new Point(0, compactBtn.Height));
+        }
+
         void BuildSearch()
         {
             searchButton = new FlatBtn("", BtnKind.Ghost, Glyph.Search) { Size = new Size(S(36), S(36)) };
@@ -116,11 +149,20 @@ namespace StartPack
             cards.SectionColor = s => cfg.SectionColors != null && cfg.SectionColors.ContainsKey(SectionKey(s))
                 ? Color.FromArgb(cfg.SectionColors[SectionKey(s)]) : Theme.Current.Accent;
             cards.Folded = s => cfg.FoldedSections != null && cfg.FoldedSections.Contains(SectionKey(s));
+            cards.MoveHeader = (a,b) => {
+                var order = Sections.Order.ToList();
+                int to = order.IndexOf(b);
+                if (to < 0 || !order.Remove(a)) return;
+                order.Insert(to,a);
+                cards.Transition();
+                SetSectionOrder(order);
+            };
             cards.ToggleSection = ToggleSection;
             cards.RunSection = async s => await RunAllCore(s);
             cards.Transfer = delegate(Item it, string section, int slot)
             {
                 if (Sections.Mode != Sections.Custom || !cfg.Groups.Contains(section) || !cfg.Items.Contains(it)) return;
+                cards.Transition();
                 int from = cfg.Items.IndexOf(it);
                 cfg.Items.RemoveAt(from);
                 cfg.Items.Insert(Math.Max(0, Math.Min(cfg.Items.Count, slot > from ? slot - 1 : slot)), it);
@@ -131,6 +173,7 @@ namespace StartPack
 
         void ToggleSection(string section)
         {
+            cards.Transition();
             if (cfg.FoldedSections == null) cfg.FoldedSections = new List<string>();
             string k = SectionKey(section);
             if (!cfg.FoldedSections.Remove(k)) cfg.FoldedSections.Add(k);

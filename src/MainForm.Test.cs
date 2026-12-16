@@ -70,7 +70,7 @@ namespace StartPack
             Snap(this, testLog + ".running-small.png");
             check(searchField.Left >= searchButton.Right && searchField.Right <= runningButton.Left, "поиск помещается при ширине 800");
             SetSearch(false);
-            check(starBtn.Right < ovToggle.Left && searchButton.Right < btnPing.Left, "панели не перекрываются при ширине 800");
+            check(btnAdd.Right < ovToggle.Left && searchButton.Right < btnPing.Left, "панели не перекрываются при ширине 800");
             Snap(this, testLog + ".small.png");
             ClientSize = oldSize;
             Application.DoEvents();
@@ -100,13 +100,71 @@ namespace StartPack
             mouse("OnMouseMove", S(165), S(22));
             mouse("OnMouseUp", S(165), S(22));
             check(app.Group == "Игры" && cfg.Items.SequenceEqual(original), "обратное перетаскивание на заголовок");
+            mouse("OnMouseDown", S(95), S(16));
+            mouse("OnMouseMove", S(95), S(134));
+            mouse("OnMouseUp", S(95), S(134));
+            check(cfg.Groups[0]=="Пустой" && cfg.Groups[1]=="Игры", "перетаскивание заголовка раздела");
             RemoveGroup("Пустой");
+            cards.Tiles=true;
+            cards.RefreshList(true);
+            mouse("OnMouseDown",S(120),S(74));
+            mouse("OnMouseMove",S(120),S(198));
+            mouse("OnMouseUp",S(120),S(198));
+            check(app.Group==Sections.Bypass,"перенос плитки в другой раздел");
+            mouse("OnMouseDown",S(120),S(104));
+            mouse("OnMouseMove",S(120),S(24));
+            mouse("OnMouseUp",S(120),S(24));
+            check(app.Group=="Игры" && cfg.Items.SequenceEqual(original),"перенос плитки обратно");
+            cards.Tiles=false;
+            cards.RefreshList(true);
             cards.Compact = compact;
             Snap(this, testLog + ".styled.png");
             cfg.SectionIcons = oldIcons;
             cfg.SectionColors = oldColors;
             cfg.FoldedSections = oldFolded;
             cards.RefreshList(true);
+        }
+
+        void TestAppearance()
+        {
+            var sample = new Config { Items = cfg.Items.ToList(), Theme = cfg.Theme, Version=cfg.Version };
+            sample.EnsureProfiles();
+            bool frozen = Core.Frozen;
+            Core.Frozen = true;
+            string file = System.IO.Path.GetTempFileName();
+            try
+            {
+                using (var f = new SettingsForm(sample,null,null))
+                {
+                    f.SelectTab(1);
+                    f.Opacity = .01;
+                    f.Show(this);
+                    Application.DoEvents();
+                    var controls = new List<Control>();
+                    Action<Control> visit = null;
+                    visit = x => { if (!x.Visible) return; controls.Add(x); foreach(Control child in x.Controls) visit(child); };
+                    visit(f);
+                    foreach (string title in new[]{"Плитки","Выше","Крупный","Круглые","Выкл"})
+                        controls.OfType<FlatBtn>().Single(x=>x.Text==title).PerformClick();
+                    controls.OfType<Button>().ElementAt(2).PerformClick();
+                    Core.ExportTo(sample,file);
+                    Config read = Core.FromFile(file);
+                    bool ok = read.Tiles && !read.Compact && read.CardSize==1 && read.CardText==2 &&
+                        read.Corners==2 && read.ReduceMotion && read.AccentRgb!=0 && !Theme.Motion;
+                    Log((ok?"ок  ":"ОШИБКА ")+"оформление: выбор, предпросмотр и чтение настроек с диска");
+                    Snap(f,testLog+".appearance.png");
+                    controls.OfType<FlatBtn>().Single(x=>x.Text=="Вернуть стандартное оформление").PerformClick();
+                    Log((!sample.Tiles && sample.AccentRgb==0 && Theme.Motion && sample.CardSize==0 && sample.CardText==0 && sample.Corners==0 ?
+                        "ок  ":"ОШИБКА ")+"сброс оформления");
+                }
+            }
+            finally
+            {
+                Core.Frozen=frozen;
+                Sections.Configure(cfg);
+                ApplyLook();
+                System.IO.File.Delete(file);
+            }
         }
 
         async Task RunTest()
@@ -452,6 +510,7 @@ namespace StartPack
                     Core.Frozen = false;
                     Log((Sections.Mode == Sections.ByKind && cards.SectionCount == 3 ? "ок  " : "ОШИБКА ") + "разделы вернулись «по типу» (" + cards.SectionCount + ")");
                 }
+                TestAppearance();
                 string startTheme = Theme.Current.Dark ? "dark" : "light";
                 foreach (string th in new[] { startTheme, startTheme == "dark" ? "light" : "dark" })
                 {
@@ -473,7 +532,12 @@ namespace StartPack
                     toast.Visible = false;
                     await Task.Delay(200);
                     Snap(this, testLog + ".ui-compact-" + th + ".png");
-                    cards.Compact = cfg.Compact;
+                    cards.Compact = false;
+                    cards.Tiles = true;
+                    cards.RefreshList(true);
+                    await Task.Delay(180);
+                    Snap(this,testLog+".tiles-"+th+".png");
+                    cards.Style(cfg);
                     cards.Invalidate();
                     int tabs;
                     using (var probe = new SettingsForm(cfg, null, null)) tabs = probe.TabCount;

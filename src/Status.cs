@@ -144,12 +144,23 @@ namespace StartPack
 
         int S(int v) { return (int)Math.Round(v * sc); }
 
+        readonly Timer slide=new Timer { Interval=16 };
+        int shownAt;
+        protected override void Dispose(bool disposing)
+        {
+            if(disposing) { slide.Dispose(); timer.Dispose(); tip.Dispose(); }
+            base.Dispose(disposing);
+        }
         public Toast()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) sc = g.DpiX / 96f;
             Visible = false;
             Cursor = Cursors.Hand;
+            slide.Tick+=delegate {
+                if(!Visible || Parent==null || unchecked(Environment.TickCount-shownAt)>=150) slide.Stop();
+                if(Parent!=null) Place(Parent);
+            };
             timer.Tick += delegate { timer.Stop(); Visible = false; };
             Click += delegate { timer.Stop(); Visible = false; };
         }
@@ -163,6 +174,7 @@ namespace StartPack
             int maxW = Math.Max(S(200), host.ClientSize.Width - S(64));
             Size sz = TextRenderer.MeasureText(text, f, new Size(maxW - S(40), 0), TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
             Size = new Size(Math.Min(maxW, sz.Width + S(40)), Math.Min(S(80), sz.Height + S(22)));
+            shownAt=Environment.TickCount; if(Theme.Motion) slide.Start();
             Place(host);
             Visible = true;
             BringToFront();
@@ -198,7 +210,7 @@ namespace StartPack
                 Size textSize = TextRenderer.MeasureText(Text, Fonts.Ui(10f), new Size(maxWidth - S(40), 0), TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
                 Size = new Size(maxWidth, Math.Min(S(80), textSize.Height + S(22)));
             }
-            Location = new Point((host.ClientSize.Width - Width) / 2, host.ClientSize.Height - Height - S(14));
+            Location = new Point((host.ClientSize.Width - Width) / 2, host.ClientSize.Height - Height - S(14) + (slide.Enabled ? (int)(S(12)*(1-Math.Min(1,unchecked(Environment.TickCount-shownAt)/150f))) : 0));
         }
 
         protected override void OnPaint(PaintEventArgs e)

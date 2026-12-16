@@ -506,7 +506,7 @@ namespace StartPack
             }
             netTargets = fresh;
             netBar.Targets = netTargets;
-            netBar.Visible = netTargets.Count > 0;
+            netBar.Visible = !searchOpen && !cfg.HideNetwork && netTargets.Count > 0;
         }
 
         async Task CheckNet(bool manual)

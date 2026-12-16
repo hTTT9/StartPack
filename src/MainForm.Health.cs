@@ -21,7 +21,7 @@ namespace StartPack
                 return on.Count > 0 ? "подключён " + string.Join(", ", on) : "не подключены";
             }
             int up = items.Count(i => Core.IsRunning(i, run));
-            return up == 0 ? "ничего не запущено" : "работает " + up + " из " + items.Count;
+            return up + "/" + items.Count;
         }
 
         // Звёздочка на карточке zapret, ByeDPI, TG WS Proxy: страница проекта на GitHub — спасибо авторам.
@@ -35,28 +35,14 @@ namespace StartPack
             Status("Открыл страницу «" + p.Who + "» на GitHub. Звезда ⭐ там вверху справа — простой способ сказать авторам спасибо.");
         }
 
-        void SetCompact(bool on)
-        {
-            if (cfg.Compact == on && cards.Compact == on) return;
-            cfg.Compact = on;
-            cards.Compact = on;
-            cards.Invalidate();
-            MarkCompactBtn();
-            SaveCfg();
-            Status(on ? "Компактный список — вернуть обычный можно той же кнопкой рядом с профилем." : "Обычный список.");
-        }
-
         ToolTip compactTip;
-
         void MarkCompactBtn()
         {
-            if (compactBtn == null) return;
-            compactBtn.Icon = cfg.Compact ? "" : "";
+            compactBtn.Icon = cfg.Tiles ? "\uE80A" : "\uE8FD";
             compactBtn.Invalidate();
-            if (compactTip != null) compactTip.SetToolTip(compactBtn, cfg.Compact ? "Обычный список: карточки крупнее" : "Компактный список: карточки ниже — помещается больше программ");
+            compactTip.SetToolTip(compactBtn, "Вид списка, плитки и оформление");
         }
 
-        // Звезда Старт-паку на GitHub.
         void StarProject()
         {
             try { Core.ShellOpen(SelfUpdate.Page); }

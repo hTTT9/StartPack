@@ -104,6 +104,12 @@ class Probe
         main.ApplyTheme();
         Walk(main).OfType<CardList>().Single().Compact=true;
         Shot(main,"compact");
+        method.Invoke(main,new object[]{false});
+        c.Tiles=true;
+        c.CardText=2; c.CardSize=2; c.Corners=2;
+        Walk(main).OfType<CardList>().Single().Style(c);
+        Shot(main,"tiles");
+        c.Tiles=false;
         Theme.Apply("dark");
         using(var help=new HelpForm()) Shot(help,"help");
         using(var news=new WhatsNewForm("Что нового","Версия "+Core.Version,WhatsNew.Current.Items,"Понятно",null,"Все изменения на GitHub",null))

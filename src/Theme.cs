@@ -27,9 +27,9 @@ namespace StartPack
             return new Theme
             {
                 Dark = true,
-                Bg = C(0x111318), Surface = C(0x1A1D24), SurfaceHover = C(0x21252E), SurfaceAlt = C(0x2A2F3A),
-                Border = C(0x262A33), Text = C(0xE8EAED), TextDim = C(0x9AA3AF), TextFaint = C(0x6B7280),
-                Accent = C(0x34D399), AccentHover = C(0x6EE7B7), OnAccent = C(0x052E1C),
+                Bg = C(0x101218), Surface = C(0x1B1F29), SurfaceHover = C(0x252B38), SurfaceAlt = C(0x2B3140),
+                Border = C(0x262A33), Text = C(0xF1F5F9), TextDim = C(0xA1AEC2), TextFaint = C(0x6B7280),
+                Accent = C(0x36D6A0), AccentHover = C(0x6EE7B7), OnAccent = C(0x052E1C),
                 Blue = C(0x60A5FA), BlueHover = C(0x93C5FD), OnBlue = C(0x0B1B33),
                 Green = C(0x34D399), Red = C(0xF87171), Amber = C(0xFBBF24), Track = C(0x3A404C)
             };
@@ -40,19 +40,39 @@ namespace StartPack
             return new Theme
             {
                 Dark = false,
-                Bg = C(0xE2E5EA), Surface = C(0xECEEF2), SurfaceHover = C(0xE6E9EE), SurfaceAlt = C(0xD9DDE3),
-                Border = C(0xD0D5DC), Text = C(0x1F2328), TextDim = C(0x4B5563), TextFaint = C(0x7A8290),
-                Accent = C(0x15803D), AccentHover = C(0x166534), OnAccent = C(0xFFFFFF),
+                Bg = C(0xEEF4FC), Surface = C(0xFFFFFF), SurfaceHover = C(0xF4F8FF), SurfaceAlt = C(0xE1EBFA),
+                Border = C(0xD7E2F0), Text = C(0x1F2328), TextDim = C(0x4B5563), TextFaint = C(0x7A8290),
+                Accent = C(0x0964D9), AccentHover = C(0x074BB5), OnAccent = C(0xFFFFFF),
                 Blue = C(0x2563EB), BlueHover = C(0x1D4ED8), OnBlue = C(0xFFFFFF),
                 Green = C(0x15803D), Red = C(0xB91C1C), Amber = C(0xB45309), Track = C(0xBCC3CC)
             };
         }
+
+        public static int AccentRgb;
+        public static bool Motion = true;
 
         public static void Apply(string mode)
         {
             Mode = mode == "light" || mode == "system" ? mode : "dark";
             bool dark = Mode == "light" ? false : Mode == "system" ? SystemIsDark() : true;
             Current = dark ? MakeDark() : MakeLight();
+            if (AccentRgb != 0)
+            {
+                Color a = Color.FromArgb(AccentRgb);
+                // Сохраняем выбранный оттенок читаемым на подложке обеих тем.
+                double light = Luminance(a);
+                if (dark && light < .24) a = Gfx.Mix(a, Color.White, .55f);
+                if (!dark && light > .22) a = Gfx.Mix(a, Color.Black, .52f);
+                Current.Accent = a;
+                Current.AccentHover = Gfx.Mix(a, dark ? Color.White : Color.Black, .1f);
+                Current.OnAccent = Luminance(a) > .18 ? Color.Black : Color.White;
+            }
+        }
+
+        static double Luminance(Color c)
+        {
+            Func<double,double> linear = v => v <= .04045 ? v / 12.92 : Math.Pow((v + .055) / 1.055, 2.4);
+            return .2126 * linear(c.R/255d) + .7152 * linear(c.G/255d) + .0722 * linear(c.B/255d);
         }
 
         static bool SystemIsDark()
@@ -325,6 +345,13 @@ namespace StartPack
     public class Toggle : Control
     {
         bool isOn, hover;
+        int transition;
+        readonly Timer tween=new Timer { Interval=16 };
+        protected override void Dispose(bool disposing)
+        {
+            if(disposing) tween.Dispose();
+            base.Dispose(disposing);
+        }
         public string Hint;
         bool glow;
         public bool Glow { get { return glow; } set { glow = value; Invalidate(); } }   // подсветить, чтобы заметили
@@ -334,12 +361,13 @@ namespace StartPack
         public bool Checked
         {
             get { return isOn; }
-            set { if (isOn == value) return; isOn = value; Invalidate(); if (CheckedChanged != null) CheckedChanged(this, EventArgs.Empty); }
+            set { if (isOn == value) return; isOn = value; if(Theme.Motion && Visible){ transition=Environment.TickCount; tween.Start(); } Invalidate(); if (CheckedChanged != null) CheckedChanged(this, EventArgs.Empty); }
         }
 
         public Toggle(string text, string hint, bool on)
         {
             Text = text; Hint = hint; isOn = on;
+            tween.Tick+=delegate { if(unchecked(Environment.TickCount-transition)>=150) tween.Stop(); Invalidate(); };
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
                      ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
             Cursor = Cursors.Hand;
@@ -383,7 +411,8 @@ namespace StartPack
             if (!Enabled) tc = t.SurfaceAlt;
             Gfx.Fill(g, track, trackH / 2f, tc);
             float k = trackH - 6 * sc;
-            float kx = isOn ? track.Right - k - 3 * sc : track.X + 3 * sc;
+            float f=tween.Enabled?Math.Min(1,unchecked(Environment.TickCount-transition)/150f):1;
+            float kx=track.X+3*sc+(track.Width-k-6*sc)*(isOn?f:1-f);
             using (var b = new SolidBrush(isOn ? t.OnAccent : Color.White)) g.FillEllipse(b, kx, track.Y + 3 * sc, k, k);
             if (Focused && ShowFocusCues) Gfx.Stroke(g, RectangleF.Inflate(track, 2, 2), trackH / 2f + 2, t.Blue, 1.5f);
             if (Glow) Gfx.Stroke(g, RectangleF.Inflate(track, 1.5f * sc, 1.5f * sc), trackH / 2f + 2 * sc, t.Amber, 2f * sc);
