@@ -70,7 +70,7 @@ namespace StartPack
             Snap(this, testLog + ".running-small.png");
             check(searchField.Left >= searchButton.Right && searchField.Right <= runningButton.Left, "поиск помещается при ширине 800");
             SetSearch(false);
-            check(btnAdd.Right < ovToggle.Left && searchButton.Right < btnPing.Left, "панели не перекрываются при ширине 800");
+            check(starBtn.Visible && starBtn.Right < ovToggle.Left && searchButton.Right < btnPing.Left, "панели не перекрываются при ширине 800");
             Snap(this, testLog + ".small.png");
             ClientSize = oldSize;
             Application.DoEvents();
@@ -108,8 +108,8 @@ namespace StartPack
             cards.Tiles=true;
             cards.RefreshList(true);
             mouse("OnMouseDown",S(120),S(74));
-            mouse("OnMouseMove",S(120),S(198));
-            mouse("OnMouseUp",S(120),S(198));
+            mouse("OnMouseMove",S(120),S(229));
+            mouse("OnMouseUp",S(120),S(229));
             check(app.Group==Sections.Bypass,"перенос плитки в другой раздел");
             mouse("OnMouseDown",S(120),S(104));
             mouse("OnMouseMove",S(120),S(24));
@@ -127,6 +127,7 @@ namespace StartPack
 
         void TestAppearance()
         {
+            Log((new Config().Compact ? "ок  " : "ОШИБКА ") + "новый список компактный");
             var sample = new Config { Items = cfg.Items.ToList(), Theme = cfg.Theme, Version=cfg.Version };
             sample.EnsureProfiles();
             bool frozen = Core.Frozen;
@@ -154,7 +155,7 @@ namespace StartPack
                     Log((ok?"ок  ":"ОШИБКА ")+"оформление: выбор, предпросмотр и чтение настроек с диска");
                     Snap(f,testLog+".appearance.png");
                     controls.OfType<FlatBtn>().Single(x=>x.Text=="Вернуть стандартное оформление").PerformClick();
-                    Log((!sample.Tiles && sample.AccentRgb==0 && Theme.Motion && sample.CardSize==0 && sample.CardText==0 && sample.Corners==0 ?
+                    Log((sample.Compact && !sample.Tiles && sample.AccentRgb==0 && Theme.Motion && sample.CardSize==0 && sample.CardText==0 && sample.Corners==0 ?
                         "ок  ":"ОШИБКА ")+"сброс оформления");
                 }
             }
@@ -615,7 +616,7 @@ namespace StartPack
                     using (var f = new WhatsNewForm("Вышел Старт-пак 3.9.5", "У вас " + Core.Version + ". Обновление займёт несколько секунд: Старт-пак скачает новую версию с GitHub, проверит её и перезапустится. Список программ и настройки сохранятся.",
                         WhatsNew.FromNotes(notes), "Обновить сейчас", "Позже", "Подробнее на GitHub", SelfUpdate.ReleasesPage))
                         SnapDialog(f, testLog + ".update-offer-" + th + ".png");
-                    using (var f = new WhatsNewForm("Вышел Старт-пак 3.9.5", "У вас " + Core.Version + ". Вот что изменится — «Подробнее» расскажет о каждой новинке. Обновление займёт несколько секунд: Старт-пак скачает новую версию с GitHub, проверит её и перезапустится. Список программ и настройки сохранятся.",
+                    using (var f = new WhatsNewForm("Вышел Старт-пак 3.9.4", "У вас 3.9.3. Вот что изменится — «Подробнее» расскажет о каждой новинке. Обновление займёт несколько секунд: Старт-пак скачает новую версию с GitHub, проверит её и перезапустится. Список программ и настройки сохранятся.",
                         rt, "Обновить сейчас", "Позже", "Подробнее на GitHub", SelfUpdate.ReleasesPage))
                         SnapDialog(f, testLog + ".update-offer-rich-" + th + ".png");
                 }

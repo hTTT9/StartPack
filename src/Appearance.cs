@@ -66,7 +66,7 @@ namespace StartPack
             page.Controls.Add(preview);
             var reset=new FlatBtn("Вернуть стандартное оформление",BtnKind.Secondary,Glyph.Reset){Compact=true};reset.Fit();
             reset.Click+=delegate {
-                cfg.Compact=cfg.Tiles=cfg.ReduceMotion=cfg.HideNetwork=false;
+                cfg.Compact=true; cfg.Tiles=cfg.ReduceMotion=cfg.HideNetwork=false;
                 cfg.CardSize=cfg.CardText=cfg.Corners=cfg.AccentRgb=0;
                 Theme.AccentRgb=0;
                 SetTheme("dark");update();

@@ -53,7 +53,32 @@ namespace StartPack
         public Action<Item, string, int> Transfer;
         string dropGroup;
         int dropY;
-        readonly Timer frames = new Timer { Interval=16 };
+        readonly Timer frames = new Timer { Interval=15 };
+        readonly Dictionary<Rectangle, Color> pulses = new Dictionary<Rectangle, Color>();
+        readonly System.Diagnostics.Stopwatch motionClock = System.Diagnostics.Stopwatch.StartNew();
+
+        void DrawPulse(Graphics g, Rectangle track)
+        {
+            float length = track.Width / 3f;
+            float offset = Theme.Motion ? (float)(1 + Math.Sin(motionClock.Elapsed.TotalSeconds * 3.2)) : 1;
+            Gfx.Fill(g, new RectangleF(track.Left + offset * length, track.Top, length, track.Height),
+                S(1), Theme.Current.Accent);
+        }
+
+        void NextFrame(object sender, EventArgs e)
+        {
+            if (!Visible || !Theme.Motion) { frames.Stop(); return; }
+            if (animating) Invalidate();
+            else if (pulses.Count != 0)
+            {
+                foreach (var track in pulses.Keys.ToArray())
+                {
+                    Invalidate(track);
+                    Update();
+                }
+            }
+            else frames.Stop();
+        }
         readonly Dictionary<Item, Point> previous = new Dictionary<Item, Point>();
         readonly Dictionary<Item, bool> states = new Dictionary<Item, bool>();
         int layoutAt, hoverAt, toggleAt, stateAt;
@@ -112,7 +137,7 @@ namespace StartPack
         string headerFrom, headerTo;
         readonly List<int> columns = new List<int>();
         int Cols { get { return Tiles ? Math.Max(1, Math.Min(4, Width / S(265))) : 1; } }
-        int CardH { get { return S((Tiles ? 138 : Compact ? 54 : 74) + extra); } }
+        int CardH { get { return S((Tiles ? 174 : Compact ? 54 : 74) + extra); } }
         public void Style(Config c)
         {
             Tiles=c.Tiles; Compact=!Tiles && c.Compact;
@@ -169,7 +194,7 @@ namespace StartPack
 
         public CardList()
         {
-            frames.Tick+=delegate { frames.Stop(); Invalidate(); };
+            frames.Tick += NextFrame;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
                      ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
             using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) sc = g.DpiX / 96f;
@@ -200,11 +225,21 @@ namespace StartPack
             public List<KeyValuePair<string, Rectangle>> Chips = new List<KeyValuePair<string, Rectangle>>();
         }
 
+        static string QuickLabel(KeyValuePair<string,string> c, bool shortText)
+        {
+            if(c.Key=="vpnserver") return "Сервер";
+            if(shortText && c.Key=="checkhosts") return "Проверить";
+            if(shortText && c.Key=="fixhosts") return "Починить";
+            return c.Value;
+        }
+
         Geo GeoAt(int i, CardInfo ci)
         {
             var g = new Geo();
             int w = Width - (HasBar ? S(12) : 0);
             g.Card = new Rectangle(0, CardTop(i) - scroll, w - 1, CardH);
+            var quick = ci.Chips.Where(c => c.Key=="checkhosts" || c.Key=="fixhosts" ||
+                c.Key=="vpnserver" || c.Key=="connect" || c.Key=="disconnect").ToList();
             if (Tiles)
             {
                 int width=(w+Gap)/Cols-Gap;
@@ -215,7 +250,13 @@ namespace StartPack
                 g.Menu=new Rectangle(g.Card.Right-S(38),top+S(10),S(32),S(32));
                 g.Toggle=new Rectangle(left+S(20),g.Card.Bottom-S(39),S(38),S(21));
                 if(ci.Action!=null) g.Run=new Rectangle(g.Card.Right-S(14)-ActionW,g.Card.Bottom-S(44),ActionW,S(32));
-                if(ci.Action==null && ci.Chips.Count>0) g.Badge=new Rectangle(g.Card.Right-S(144),g.Card.Bottom-S(44),S(130),S(32));
+                for (int j=0;j<quick.Count;j++)
+                {
+                    int unit=(width-S(20))/quick.Count;
+                    g.Chips.Add(new KeyValuePair<string,Rectangle>(quick[j].Key,
+                        new Rectangle(left+S(12)+j*unit, g.Card.Bottom-S(81), unit-S(6), S(30))));
+                }
+                if(ci.Action==null && ci.Chips.Count>0 && quick.Count==0) g.Badge=new Rectangle(g.Card.Right-S(144),g.Card.Bottom-S(44),S(130),S(32));
                 return g;
             }
             int cy = g.Card.Y + CardH / 2;
@@ -230,7 +271,14 @@ namespace StartPack
                 g.Run = new Rectangle(x - ActionW, cy - Ctl / 2, ActionW, Ctl);
                 x = g.Run.X - S(8);
             }
-            if(ci.Action==null && ci.Chips.Count>0)
+            for(int j=quick.Count-1;j>=0;j--)
+            {
+                int cw=TextRenderer.MeasureText(QuickLabel(quick[j],false),Fonts.Semi(9.5f)).Width+S(16);
+                x-=cw;
+                g.Chips.Add(new KeyValuePair<string,Rectangle>(quick[j].Key,new Rectangle(x,cy-Ctl/2,cw,Ctl)));
+                x-=S(6);
+            }
+            if(ci.Action==null && ci.Chips.Count>0 && quick.Count==0)
             {
                 g.Badge=new Rectangle(x-ActionW,cy-Ctl/2,ActionW,Ctl);
                 x=g.Badge.Left-S(8);
@@ -267,6 +315,15 @@ namespace StartPack
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
 
+            // Пока движется только индикатор, не опрашиваем процессы и не рисуем весь список.
+            Color background;
+            if (!animating && pulses.TryGetValue(e.ClipRectangle, out background))
+            {
+                using (var brush = new SolidBrush(background)) g.FillRectangle(brush, e.ClipRectangle);
+                DrawPulse(g, e.ClipRectangle);
+                return;
+            }
+            pulses.Clear();
             animating=false;
             float layout=Phase(layoutAt);
             if(layout==1) previous.Clear();
@@ -413,10 +470,22 @@ namespace StartPack
                     TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
                 if (it.Busy && ci.Progress<0)
                 {
-                    float len=(geo.Card.Width-S(24))/3f;
-                    float pulse=Theme.Motion?(float)(1+Math.Sin(Environment.TickCount/200d)):1;
-                    if(Theme.Motion) animating=true;
-                    Gfx.Fill(g,new RectangleF(geo.Card.Left+S(12)+pulse*len,geo.Card.Bottom-S(4),len,S(2)),S(1),t.Accent);
+                    var track = new Rectangle(geo.Card.Left+S(16),geo.Card.Bottom-S(5),geo.Card.Width-S(32),S(2));
+                    if (Theme.Motion && ClientRectangle.Contains(track)) pulses[track] = cardBg;
+                    DrawPulse(g,track);
+
+
+
+                }
+                foreach(var ch in geo.Chips)
+                {
+                    var action=ci.Chips.First(c=>c.Key==ch.Key);
+                    bool hot=hov && hoverPart=="chip:"+ch.Key;
+                    string caption=QuickLabel(action,false);
+                    if(TextRenderer.MeasureText(caption,Fonts.Semi(9.5f)).Width+S(6)>ch.Value.Width)
+                        caption=QuickLabel(action,true);
+                    Gfx.Fill(g,ch.Value,S(7),hot?Gfx.Mix(t.SurfaceAlt,t.Accent,.16f):t.SurfaceAlt);
+                    Gfx.Text(g,caption,Fonts.Semi(9.5f),ch.Value,t.Text,TextFormatFlags.NoPadding|TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine);
                 }
                 if (!geo.Badge.IsEmpty)
                 {
@@ -442,7 +511,7 @@ namespace StartPack
                 }
                 g.Restore(saved);
             }
-            if(animating) frames.Start();
+            if(animating || pulses.Count!=0) frames.Start(); else frames.Stop();
 
             // куда упадёт перетаскиваемая карточка
             if (dragging && dragTo >= 0 && (dropGroup != null || (dragTo != dragFrom && dragTo != dragFrom + 1)))
@@ -530,6 +599,9 @@ namespace StartPack
             if (part != null && part.StartsWith("section:"))
                 return "Нажмите для настройки порядка, цвета и значка.\nПорядок разделов — это и порядок «Запустить всё».";
             if (it == null) return null;
+            if (part=="chip:checkhosts") return "Проверить hosts для Spotify";
+            if (part=="chip:fixhosts") return "Починить hosts. Потребуются права администратора. Открытый Spotify перезапустится.";
+            if (part=="chip:vpnserver") return "Выбрать сервер VPN";
             switch (part)
             {
                 case "toggle": return it.Enabled ? "Участвует в «Запустить всё» — нажмите, чтобы исключить" : "Не участвует в «Запустить всё» — нажмите, чтобы включить";

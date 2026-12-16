@@ -217,7 +217,7 @@ namespace StartPack
         // Version = 0: в файле версии 1 этого поля нет — так видно, что список нужно перенести.
         public Config()
         {
-            Version = 0; Theme = "dark"; CloseAfterLaunch = true; CheckUpdatesOnStart = true;
+            Version = 0; Theme = "dark"; Compact = true; CloseAfterLaunch = true; CheckUpdatesOnStart = true;
             Tray = true; Hotkey = true; NetCheck = true; ActiveProfile = ""; Profiles = new List<Profile>();
             OverlayOpacity = 85; OverlayX = -1; OverlayY = -1; UpdateNotify = false;
             ZapretPauseForVpn = true;

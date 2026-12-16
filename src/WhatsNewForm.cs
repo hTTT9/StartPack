@@ -61,6 +61,12 @@ namespace StartPack
             detail.Visible = false;
 
             // шапка списка
+            if (secondary != null && title == "Вышел Старт-пак 3.9.4" && !items.Any(x=>x.Title=="Очень важное обновление"))
+            {
+                Label important=Lbl("Очень важное обновление","title");
+                important.ForeColor=Theme.Current.Accent;
+                list.Controls.Add(important);
+            }
             Label head = Lbl(title, "title");
             head.Font = Fonts.Semi(15f);
             head.Margin = new Padding(0, 0, 0, S(4));

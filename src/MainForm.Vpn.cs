@@ -363,7 +363,7 @@ namespace StartPack
                 ci.Chips.Add(new KeyValuePair<string, string>("vpnserver", label));
             }
             detail.Add(it.HappAutoConnect ? "автоподключение" : "без автоподключения");
-            if (run && !it.Busy) ci.Chips.Add(conn ? new KeyValuePair<string, string>("disconnect", "Отключить") : new KeyValuePair<string, string>("connect", "Подключить"));
+            if (!it.Busy && (run || Core.PathExists(it.Path))) ci.Chips.Add(conn ? new KeyValuePair<string, string>("disconnect", "Отключить") : new KeyValuePair<string, string>("connect", "Подключить"));
         }
     }
 }

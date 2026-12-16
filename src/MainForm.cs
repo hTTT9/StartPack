@@ -39,6 +39,7 @@ namespace StartPack
         FlatBtn btnPing;
         bool demo;   // снимок для README: без личных подробностей
         Toggle autoToggle, ovToggle;
+        StarButton starBtn;
         FlatBtn btnOvSettings;
         bool syncingAuto, syncingOv;
         Callout autoTip;
@@ -244,7 +245,10 @@ namespace StartPack
             new ToolTip().SetToolTip(btnOvSettings, "Настроить оверлей: что показывать, размер, прозрачность, угол экрана");
             new ToolTip().SetToolTip(btnAdd, "Готовые пункты, программы из «Пуска» и запущенные. Можно и перетащить файл в окно");
             lblHint.Visible = false;
-            footer.Controls.AddRange(new Control[] { btnAdd, lblHint, lblCount, ovToggle, btnOvSettings, autoToggle });
+            starBtn = new StarButton("Звезда на GitHub");
+            starBtn.Click += delegate { StarProject(); };
+            new ToolTip().SetToolTip(starBtn, "Открыть проект на GitHub и поставить звезду");
+            footer.Controls.AddRange(new Control[] { btnAdd, starBtn, lblHint, lblCount, ovToggle, btnOvSettings, autoToggle });
             footer.Resize += delegate { LayoutFooter(); };
 
             Controls.Add(body);
@@ -317,7 +321,10 @@ namespace StartPack
             autoToggle.Location = new Point(footer.Width - S(24) - autoToggle.Width, top(autoToggle));
             btnOvSettings.Location = new Point(autoToggle.Left - S(28) - btnOvSettings.Width, top(btnOvSettings));
             ovToggle.Location = new Point(btnOvSettings.Left - S(4) - ovToggle.Width, top(ovToggle));
-            int leftEdge = btnAdd.Right + S(16), rightEdge = ovToggle.Left - S(16);
+            starBtn.Location = new Point(btnAdd.Right + S(10), top(starBtn));
+            starBtn.Text = ovToggle.Left - starBtn.Left > S(180) ? "Звезда на GitHub" : "GitHub";
+            starBtn.Width = TextRenderer.MeasureText(starBtn.Text, Fonts.Semi(9.5f), Size.Empty, TextFormatFlags.NoPadding).Width + S(52);
+            int leftEdge = starBtn.Right + S(16), rightEdge = ovToggle.Left - S(16);
             lblCount.Location = new Point(leftEdge + (rightEdge - leftEdge - lblCount.Width) / 2, top(lblCount));
             lblCount.Visible = rightEdge - leftEdge >= lblCount.Width;
             lblHint.Visible = false;
@@ -605,9 +612,10 @@ namespace StartPack
                     default: detail.Add(ip.Length > 0 ? "hosts " + ip : "в hosts пусто"); break;
                 }
                 if (!it.Busy && it.HostsState != "checking" && it.HostsState != "fixing")
-                    ci.Chips.Add(it.HostsState == "dead"
-                        ? new KeyValuePair<string, string>("fixhosts", "Починить hosts")
-                        : new KeyValuePair<string, string>("checkhosts", "Проверить hosts"));
+                {
+                    ci.Chips.Add(new KeyValuePair<string, string>("checkhosts", "Проверить hosts"));
+                    ci.Chips.Add(new KeyValuePair<string, string>("fixhosts", "Починить hosts"));
+                }
             }
 
             if (downloads.ContainsKey(it)) ci.Chips.Add(new KeyValuePair<string, string>("cancel", "Отменить"));
