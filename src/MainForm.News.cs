@@ -81,15 +81,21 @@ namespace StartPack
             return (now - at).TotalDays >= OfferEveryDays;
         }
 
+        bool loadingOffer;
         async Task OfferSelfUpdate(SelfUpdate.Info i)
         {
-            if (testLog != null || Program.Preview || !Visible || newsOpen || i == null || !i.Newer) return;
+            if (testLog != null || Program.Preview || !Visible || newsOpen || loadingOffer || i == null || !i.Newer) return;
             if (!OfferDue(cfg.OfferedVersion, cfg.OfferedAt, i.Version, DateTime.Now)) return;
+            List<NewsItem> items;
+            loadingOffer = true;
+            try { items = await NewsOf(i); }
+            finally { loadingOffer = false; }
+            // Пока загружали описание, окно могли снова свернуть в трей.
+            if (IsDisposed || !Visible || newsOpen) return;
+            bool go = ShowOffer(i.Version, items);
             cfg.OfferedVersion = i.Version;
             cfg.OfferedAt = DateTime.Now.ToString("o", System.Globalization.CultureInfo.InvariantCulture);
             SaveCfg();
-            List<NewsItem> items = await NewsOf(i);
-            bool go = ShowOffer(i.Version, items);
             Journal.Write("обновление", "предложено " + i.Version + ": " + (go ? "обновить сейчас" : "позже, напомню через " + OfferEveryDays + " дня"));
             if (go) await RunSelfUpdate(true);
             else Status("Хорошо, напомню через " + OfferEveryDays + " дня. Обновиться можно в любой момент — кнопка «Обновить» вверху.");
@@ -125,6 +131,7 @@ namespace StartPack
             bool go;
             bool rich = items.Any(x => x.HasMore);
             using (var f = new WhatsNewForm("Вышел Старт-пак " + version,
+                Program.Preview ? "Пример окна обновления. В тестовой сборке кнопка «Обновить сейчас» не устанавливает программу." :
                 "У вас " + Core.Version + ". " + (rich ? "Вот что изменится — «Подробнее» расскажет о каждой новинке. " : "") +
                 "Обновление займёт несколько секунд: Старт-пак скачает новую версию с GitHub, проверит её и перезапустится. Список программ и настройки сохранятся.",
                 items, "Обновить сейчас", "Позже", "Подробнее на GitHub", SelfUpdate.ReleasesPage))

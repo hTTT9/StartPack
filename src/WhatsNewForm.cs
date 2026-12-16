@@ -61,7 +61,8 @@ namespace StartPack
             detail.Visible = false;
 
             // шапка списка
-            if (secondary != null && title == "Вышел Старт-пак 3.9.4" && !items.Any(x=>x.Title=="Очень важное обновление"))
+            if (secondary != null && (title == "Вышел Старт-пак 3.9.4" || title == "Вышел Старт-пак 3.9.5") &&
+                !items.Any(x=>x.Title=="Очень важное обновление" || x.Short.StartsWith("Очень важное обновление")))
             {
                 Label important=Lbl("Очень важное обновление","title");
                 important.ForeColor=Theme.Current.Accent;

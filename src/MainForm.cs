@@ -1053,7 +1053,9 @@ namespace StartPack
                 if (missing.Count > 0) Status("Не установлены: " + string.Join(", ", missing) + " — кнопка «Установить» на карточке или «С сайта» в «⋯».");
             }
             if (SelfUpdate.JustUpdated) Status("Старт-пак обновлён до " + Core.Version + " — список программ и настройки на месте.");
-            MaybeShowWhatsNew();
+            if (Program.Preview && Environment.GetCommandLineArgs().Any(a => a.Equals("/offer", StringComparison.OrdinalIgnoreCase)))
+                ShowOffer(Core.Version, WhatsNew.FromJson(WhatsNew.ToJson(), Core.Version));
+            else MaybeShowWhatsNew();
             if (cfg.CheckUpdatesOnStart) { await CheckSelfUpdate(false); await CheckUpdates(false); }
             if (cfg.NetCheck) await CheckNet(false);
             await CheckAllHosts();

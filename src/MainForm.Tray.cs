@@ -114,7 +114,12 @@ namespace StartPack
             Activate();
             BringToFront();
             MaybeShowAutostartTip();
-            BeginInvoke(new Action(MaybeShowWhatsNew));
+            BeginInvoke(new Action(async () =>
+            {
+                MaybeShowWhatsNew();
+                if (cfg.CheckUpdatesOnStart && !IsDisposed && Visible)
+                    await OfferSelfUpdate(SelfUpdate.Last);
+            }));
         }
 
         void HideToTray()

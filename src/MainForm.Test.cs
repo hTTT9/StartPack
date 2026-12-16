@@ -575,7 +575,7 @@ namespace StartPack
                 bool due = OfferDue(null, null, "3.9.5", now) && !OfferDue("3.9.5", at, "3.9.5", now) && OfferDue("3.9.5", old, "3.9.5", now) && OfferDue("3.9.5", at, "3.9.6", now);
                 Log((due ? "ок  " : "ОШИБКА ") + "окно обновления: сразу, не чаще раза в 3 дня, о новой версии — сразу");
                 var rt = WhatsNew.FromJson(WhatsNew.ToJson(), Core.Version);
-                Log((rt.Count == WhatsNew.Current.Items.Count && rt.All(x => x.Action == null) && rt[0].Steps.Length == WhatsNew.Current.Items[0].Steps.Length ? "ок  " : "ОШИБКА ") +
+                Log((rt.Count == WhatsNew.Current.Items.Count && rt[0].Title == "Очень важное обновление" && rt.All(x => x.Action == null) && rt[0].Steps.Length == WhatsNew.Current.Items[0].Steps.Length ? "ок  " : "ОШИБКА ") +
                     "whatsnew.json: новинок " + rt.Count + ", с шагами и «Подробнее», без кнопок новой версии");
                 string startTheme = Theme.Current.Dark ? "dark" : "light";
                 foreach (string th in new[] { startTheme, startTheme == "dark" ? "light" : "dark" })
@@ -620,7 +620,7 @@ namespace StartPack
                     using (var f = new WhatsNewForm("Добро пожаловать в Старт-пак", "Старт-пак запускает нужные программы одной кнопкой и следит, чтобы YouTube, Discord, Telegram и Spotify работали. Пять вещей, которые стоит знать:",
                         WhatsNew.Welcome, "Начать", null, null, null))
                         SnapDialog(f, testLog + ".welcome-" + th + ".png");
-                    using (var f = new WhatsNewForm("Вышел Старт-пак 3.9.5", "У вас " + Core.Version + ". Обновление займёт несколько секунд: Старт-пак скачает новую версию с GitHub, проверит её и перезапустится. Список программ и настройки сохранятся.",
+                    using (var f = new WhatsNewForm("Вышел Старт-пак 3.9.5", "У вас 3.9.4. Обновление займёт несколько секунд: Старт-пак скачает новую версию с GitHub, проверит её и перезапустится. Список программ и настройки сохранятся.",
                         WhatsNew.FromNotes(notes), "Обновить сейчас", "Позже", "Подробнее на GitHub", SelfUpdate.ReleasesPage))
                         SnapDialog(f, testLog + ".update-offer-" + th + ".png");
                     using (var f = new WhatsNewForm("Вышел Старт-пак 3.9.5", "У вас 3.9.4. Вот что изменится — «Подробнее» расскажет о каждой новинке. Обновление займёт несколько секунд: Старт-пак скачает новую версию с GitHub, проверит её и перезапустится. Список программ и настройки сохранятся.",
