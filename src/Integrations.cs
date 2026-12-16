@@ -54,6 +54,15 @@ namespace StartPack
         // Запомнить сервер, который сейчас выбран в Happ.
         public static HappPreset Capture()
         {
+            try { return ReadPreset(); }
+            catch (System.Security.SecurityException) { }
+            catch (UnauthorizedAccessException) { }
+            Journal.Write("Happ", "Нет доступа к настройкам сервера в реестре.");
+            return null;
+        }
+
+        static HappPreset ReadPreset()
+        {
             using (RegistryKey k = Registry.CurrentUser.OpenSubKey(Key))
             {
                 if (k == null) return null;

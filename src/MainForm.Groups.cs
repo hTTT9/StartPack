@@ -62,6 +62,7 @@ namespace StartPack
         void ApplyGrouping(string status)
         {
             Sections.Configure(cfg);
+            EnsureGroups();
             VpnCtl.SortLast(cfg);
             cfg.StoreProfile();
             SaveCfg();

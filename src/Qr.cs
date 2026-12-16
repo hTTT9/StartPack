@@ -187,7 +187,7 @@ namespace StartPack
             {
                 int rem = ver;
                 for (int i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >> 11) * 0x1F25);
-                long bits = ((long)ver << 12) | (long)(rem & 0xFFF);
+                long bits = ((long)ver << 12) | (uint)(rem & 0xFFF);
                 for (int i = 0; i < 18; i++)
                 {
                     bool bit = ((bits >> i) & 1) != 0;

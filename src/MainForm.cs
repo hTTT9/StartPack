@@ -1015,7 +1015,12 @@ namespace StartPack
             if (startedOnce) return;   // окно, открытое из трея, не должно запускать всё ещё раз
             startedOnce = true;
             if (loadWarning != null) Dlg.Info(this, "Список собран заново", loadWarning);
-            if (testLog != null) { await RunTest(); return; }
+            if (testLog != null)
+            {
+                try { await RunTest(); }
+                catch (Exception ex) { Log("ОШИБКА самопроверки: " + ex); Environment.Exit(1); }
+                return;
+            }
             if (autorun)
             {
                 if (cfg.AutorunDelay > 0)

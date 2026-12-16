@@ -23,6 +23,7 @@ namespace StartPack
 
         async Task RunTest()
         {
+            int previousLines = System.IO.File.Exists(testLog) ? System.IO.File.ReadLines(testLog).Count() : 0;
             Log("=== тест " + Core.Version + ": тема " + Theme.Mode + ", элементов " + cfg.Items.Count + ", профиль «" + cfg.ActiveProfile + "», профилей " + cfg.Profiles.Count + ", окно на экране " + Screen.FromControl(this).DeviceName);
             foreach (Item it in cfg.Items)
                 Log("  " + it.Name + " | " + it.Path + " | процесс " + it.ProcessName + " | тип " + (it.Special.Length > 0 ? it.Special : "-") +
@@ -289,6 +290,16 @@ namespace StartPack
                         cfg.Items.RemoveAt(Math.Max(wi, hi));
                         cfg.Items.Insert(Math.Min(wi, hi), a);
                         SyncCards();
+                        string file = System.IO.Path.GetTempFileName();
+                        try
+                        {
+                            Core.ExportTo(cfg, file);
+                            Config loaded = Core.FromFile(file);
+                            VpnCtl.SortLast(loaded);
+                            bool same = loaded.Items.Select(i => i.Name).SequenceEqual(cfg.Items.Select(i => i.Name));
+                            Log((same ? "ок  " : "ОШИБКА ") + "порядок карточек после чтения настроек с диска");
+                        }
+                        finally { Sections.Configure(cfg); System.IO.File.Delete(file); }
                         bool kept = cfg.Items.IndexOf(a) == Math.Min(wi, hi);
                         Log((kept ? "ок  " : "ОШИБКА ") + "в разделе VPN «" + a.Name + "» переставлен выше и остался там после раскладки по разделам");
                     }
@@ -310,12 +321,22 @@ namespace StartPack
                     var keepGroups = cfg.Items.Select(x => x.Group).ToList();
                     string keepMode = cfg.Grouping;
                     List<string> keepList = cfg.Groups == null ? null : cfg.Groups.ToList();
-                    SetGrouping(Sections.None);
+                    ShowGroupingMenu();
+                    Application.DoEvents();
+                    using (var shot = new Bitmap(lastMenu.Width, lastMenu.Height))
+                    {
+                        lastMenu.DrawToBitmap(shot, lastMenu.ClientRectangle);
+                        shot.Save(testLog + ".groups-menu.png", ImageFormat.Png);
+                    }
+                    lastMenu.Items[2].PerformClick();
+                    lastMenu.Close();
                     Log((cards.SectionCount == 0 ? "ок  " : "ОШИБКА ") + "без разделов: заголовков нет (" + cards.SectionCount + ")");
                     Snap(this, testLog + ".groups-none.png");
                     cfg.Groups = null;
                     foreach (Item x in cfg.Items) x.Group = null;
-                    SetGrouping(Sections.Custom);
+                    ShowGroupingMenu();
+                    lastMenu.Items[1].PerformClick();
+                    lastMenu.Close();
                     Log((cfg.Groups != null && cfg.Groups.SequenceEqual(Sections.Default) ? "ок  " : "ОШИБКА ") + "свои разделы начинаются с привычных: " + string.Join(", ", cfg.Groups ?? new List<string>()));
                     Item app = cfg.Items.FirstOrDefault(x => Sections.TypeOf(x) == Sections.Apps);
                     if (app != null)
@@ -412,6 +433,19 @@ namespace StartPack
                         f.Show(this);
                         Application.DoEvents();
                         bool fits = f.ScrollListToEnd();
+                        using (var help = new HelpForm())
+                        {
+                            help.Opacity = 0.01;
+                            help.Show(this);
+                            Application.DoEvents();
+                            var flow = help.Controls.OfType<FlowLayoutPanel>().Single();
+                            var last = flow.Controls.OfType<TableLayoutPanel>().Last();
+                            flow.AutoScrollPosition = new Point(0, flow.VerticalScroll.Maximum);
+                            Application.DoEvents();
+                            bool visible = last.Top >= 0 && last.Bottom <= flow.ClientSize.Height && !flow.HorizontalScroll.Visible;
+                            Log((visible ? "ок  " : "ОШИБКА ") + "«Возможности»: последний раздел виден целиком, " + th);
+                            Snap(help, testLog + ".help-bottom-" + th + ".png");
+                        }
                         Application.DoEvents();
                         Log((fits ? "ок  " : "ОШИБКА ") + "«Что нового» прокручено до конца: последняя карточка видна целиком");
                         Snap(f, testLog + ".news-bottom-" + th + ".png");
@@ -515,22 +549,35 @@ namespace StartPack
                     {
                         var b = brs[0];
                         var bi = new Item { Name = b.Key, Path = b.Value, Special = "", ViaBypass = true, LaunchViaProxy = true };
-                        Func<Task<string>> dump = () => Task.Run(() =>
+                        Func<bool, Task<string>> dump = blank => Task.Run(() =>
                         {
                             string prof = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "startpack-test-browser-" + Guid.NewGuid().ToString("N").Substring(0, 6));
-                            var psi = new ProcessStartInfo(b.Value, Bypass.WithProxy(bi, "--headless=new --disable-gpu --no-first-run --no-default-browser-check --user-data-dir=\"" + prof + "\" --dump-dom https://example.com/"))
+                            string args = "--headless=new --disable-gpu --no-first-run --no-default-browser-check --user-data-dir=\"" + prof + "\" --dump-dom ";
+                            var psi = new ProcessStartInfo(b.Value, blank ? args + "about:blank" : Bypass.WithProxy(bi, args + "https://example.com/"))
                             { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
                             string o = "";
                             using (Process pr = Process.Start(psi))
                             {
+                                pr.BeginErrorReadLine();
                                 var read = pr.StandardOutput.ReadToEndAsync();
                                 if (!pr.WaitForExit(45000)) { try { pr.Kill(); } catch { } }
+                                else if (pr.ExitCode != 0) Log(b.Key + ": код завершения 0x" + pr.ExitCode.ToString("X8"));
                                 try { o = read.Wait(3000) ? read.Result : ""; } catch { }
                             }
                             Thread.Sleep(800);
                             try { System.IO.Directory.Delete(prof, true); } catch { }
                             return o;
                         });
+                        // Другой браузер допустим только при сбое запуска без сети и без прокси.
+                        for (int n = 0; n < brs.Count; n++)
+                        {
+                            b = brs[n];
+                            bi.Name = b.Key;
+                            bi.Path = b.Value;
+                            if ((await dump(true)).Contains("<html")) break;
+                            Log(b.Key + ": не открыл даже about:blank без прокси, проверка в нём недоступна");
+                            if (n + 1 == brs.Count) throw new InvalidOperationException("Нет доступного браузера для проверки");
+                        }
                         var bd = new ProcessStartInfo(Bypass.TestExe, Bypass.ArgsFor(Bypass.Presets[1]))
                         { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Bypass.Dir, RedirectStandardOutput = true, RedirectStandardError = true };
                         string withProxy;
@@ -538,11 +585,11 @@ namespace StartPack
                         {
                             await Task.Delay(700);
                             Log("ByeDPI для проверки браузера работает: " + !bp.HasExited);
-                            withProxy = await dump();
+                            withProxy = await dump(false);
                             try { bp.Kill(); bp.WaitForExit(5000); } catch { }
                         }
                         await Task.Delay(500);
-                        string without = await dump();
+                        string without = await dump(false);
                         Log((withProxy.Contains("Example Domain") ? "ок  " : "ОШИБКА ") + b.Key + " через ByeDPI открывает страницу");
                         Log((!without.Contains("Example Domain") ? "ок  " : "ОШИБКА ") + b.Key + " без ByeDPI не открывает — значит, трафик действительно идёт через прокси");
                     }
@@ -942,7 +989,7 @@ namespace StartPack
                 Log("сигнал «показать окно» от второго запуска: окно видно = " + Visible);
             }
             int errs = 0;
-            try { errs = System.IO.File.ReadAllLines(testLog).Count(l => l.Contains("ОШИБКА")); } catch { }
+            try { errs = System.IO.File.ReadLines(testLog).Skip(previousLines).Count(l => l.Contains("ОШИБКА")); } catch { }
             Log("=== итог: ошибок " + errs);
             Log("=== конец теста");
             exiting = true;
