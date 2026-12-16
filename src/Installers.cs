@@ -149,17 +149,26 @@ namespace StartPack
             }
         }
 
+        // CERT_NAME_ATTR_TYPE запрашивает именно CN. Запятые внутри имени издателя — часть значения.
+        [DllImport("crypt32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        static extern int CertGetNameStringW(IntPtr cert, int type, int flags,
+            [MarshalAs(UnmanagedType.LPStr)] string oid, System.Text.StringBuilder buffer, int size);
+
         public static string SignerName(string path)
         {
             try
             {
-                X509Certificate c = X509Certificate.CreateFromSignedFile(path);
-                foreach (string part in c.Subject.Split(','))
+                using (var cert = X509Certificate.CreateFromSignedFile(path))
                 {
-                    string p = part.Trim();
-                    if (p.StartsWith("CN=")) return p.Substring(3).Trim('"');
+                    if (string.IsNullOrEmpty(cert.Subject)) return null;
+                    const string cn = "2.5.4.3";
+                    int size = CertGetNameStringW(cert.Handle, 3, 0, cn, null, 0);
+                    if (size <= 1) return null;
+                    var text = new System.Text.StringBuilder(size);
+                    int written = CertGetNameStringW(cert.Handle, 3, 0, cn, text, size);
+                    GC.KeepAlive(cert);
+                    return written == size && text.Length == size - 1 ? text.ToString() : null;
                 }
-                return c.Subject;
             }
             catch { return null; }
         }
@@ -219,7 +228,7 @@ namespace StartPack
             string who = SignerName(path);
             if (who == null) return "у файла нет цифровой подписи";
             if (!SignatureValid(path)) return "цифровая подпись файла недействительна";
-            if (who.IndexOf(publisher, StringComparison.OrdinalIgnoreCase) < 0) return "файл подписан «" + who + "», а должен — «" + publisher + "»";
+            if (!string.Equals(who, publisher, StringComparison.OrdinalIgnoreCase)) return "файл подписан «" + who + "», а должен — «" + publisher + "»";
             return null;
         }
     }

@@ -27,7 +27,7 @@ namespace StartPack
 
         public void Set(string text, Color dot, bool clickable, string hint)
         {
-            if (Text == text && Dot == dot && Clickable == clickable) return;
+            if (Text == text && Dot == dot && Clickable == clickable && tip.GetToolTip(this) == (hint ?? "")) return;
             Text = text; Dot = dot; Clickable = clickable;
             Cursor = clickable ? Cursors.Hand : Cursors.Default;
             tip.SetToolTip(this, hint ?? "");

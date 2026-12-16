@@ -633,6 +633,38 @@ namespace StartPack
             Win32.StyleTitle(this);
         }
 
+        // Учитываем реальную рамку окна и панель задач. Высоким формам с таблицей
+        // оставляем её полную высоту внутри прокручиваемой области.
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            Rectangle area = Screen.FromControl(Owner ?? this).WorkingArea;
+            Size limit = area.Size;
+            if (FormBorderStyle == FormBorderStyle.FixedDialog || AutoSize)
+                MaximumSize = limit;
+            if (MinimumSize.Width > limit.Width || MinimumSize.Height > limit.Height)
+                MinimumSize = new Size(Math.Min(MinimumSize.Width, limit.Width), Math.Min(MinimumSize.Height, limit.Height));
+
+            if (AutoSize)
+            {
+                Size preferred = GetPreferredSize(Size.Empty);
+                if (preferred.Height >= limit.Height || preferred.Width >= limit.Width)
+                {
+                    AutoSize = false;
+                    AutoScroll = true;
+                    AutoScrollMargin = new Size(0, S(6));
+                    Width = Math.Min(limit.Width, Math.Max(Width, preferred.Width) + SystemInformation.VerticalScrollBarWidth);
+                    Height = Math.Min(limit.Height, Math.Max(Height, preferred.Height));
+                }
+            }
+
+            if (WindowState != FormWindowState.Normal) return;
+            Size size = new Size(Math.Min(Width, limit.Width), Math.Min(Height, limit.Height));
+            int x = Math.Max(area.Left, Math.Min(Left, area.Right - size.Width));
+            int y = Math.Max(area.Top, Math.Min(Top, area.Bottom - size.Height));
+            Bounds = new Rectangle(new Point(x, y), size);
+        }
+
         public static Label Lbl(string text, string role)
         {
             var l = new Label { Text = text, AutoSize = true, Tag = role, BackColor = Color.Transparent };

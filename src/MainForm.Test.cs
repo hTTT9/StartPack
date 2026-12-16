@@ -861,6 +861,13 @@ namespace StartPack
                 if (exe.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)) exe = Core.ResolveLnk(exe);
                 if (Core.IsShell(exe)) { Log("подпись " + a.Name + ": приложение из Store — пропуск"); continue; }
                 string why = Installers.CheckSigned(exe, a.Publisher);
+                if (a.Id == "warp")
+                {
+                    bool exact = why == null && Installers.SignerName(exe) == "Cloudflare, Inc."
+                        && Installers.CheckSigned(exe, "Cloudflare") != null
+                        && Installers.CheckSigned(exe, "Cloudflare Inc.") != null;
+                    Log((exact ? "ок  " : "ОШИБКА ") + "WARP: полное имя с запятой принято, сокращённое и изменённое отклонены");
+                }
                 Log("подпись " + a.Name + " (" + System.IO.Path.GetFileName(exe) + "): издатель «" + Installers.SignerName(exe) + "», " + (why == null ? "проверку прошёл" : "НЕ прошёл: " + why));
             }
             string fake = System.IO.Path.Combine(Core.AppDir, "StartPack.exe");

@@ -216,7 +216,12 @@ namespace StartPack
             detail.Visible = true;
             detail.AutoScrollPosition = Point.Empty;
             // окно могло быть невысоким (короткий список) — подробностям нужно место
-            if (ClientSize.Height < S(560)) ClientSize = new Size(ClientSize.Width, S(620));
+            if (ClientSize.Height < S(560))
+            {
+                Rectangle area = Screen.FromControl(this).WorkingArea;
+                Height = Math.Min(area.Height, SizeFromClientSize(new Size(ClientSize.Width, S(620))).Height);
+                if (Visible && Bottom > area.Bottom) Top = area.Bottom - Height;
+            }
             actItem = it.ActionLabel != null ? it : null;
             act.Visible = actItem != null;
             if (actItem != null)

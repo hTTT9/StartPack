@@ -151,7 +151,7 @@ namespace StartPack
             {
                 NetTarget first = fails[0];
                 healthAction = async () => await ExplainNet(first);
-                health.Set(fails.Count == 1 ? "Нет связи: " + first.Name : "Проблемы со связью · " + fails.Count, t.Red, true,
+                health.Set(fails.Count == 1 ? "Нет связи: " + first.Name : "Нет связи · " + fails.Count, t.Red, true,
                     string.Join(", ", fails.Select(x => x.Name)) + ". Нажмите для диагностики.");
             }
             else if (errs.Count > 0)
@@ -175,7 +175,7 @@ namespace StartPack
             else
             {
                 healthAction = null;
-                health.Set(cfg.Items.Count == 0 ? "Список пуст — добавьте программы кнопкой «Добавить» внизу" : "Нажмите «Запустить всё», чтобы начать", t.TextFaint, false, null);
+                health.Set(cfg.Items.Count == 0 ? "Добавьте программу" : "К запуску: " + cfg.Items.Count(i => i.Enabled), t.TextFaint, false, null);
             }
         }
     }

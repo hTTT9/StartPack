@@ -288,6 +288,15 @@ namespace StartPack
                 right = b.Left - S(2);
             }
             right -= S(6);
+            // При доступном обновлении оставляем место для названия и статуса.
+            string helpText = btnUpdate.Visible && header.Width < S(940) ? "" : "Возможности";
+            if (btnHelp.Text != helpText)
+            {
+                btnHelp.Text = helpText;
+                btnHelp.Fit();
+                btnHelp.Height = S(44);
+                if (helpText.Length == 0) btnHelp.Width = S(44);
+            }
             btnHelp.Location = new Point(right - btnHelp.Width, y);
             right = btnHelp.Left - S(2);
             right -= S(8);
