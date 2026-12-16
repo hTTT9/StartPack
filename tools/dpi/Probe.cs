@@ -127,7 +127,7 @@ class Probe
         using(var f=new OverlaySettingsForm(c,null)) Shot(f,"overlay");
         Console.WriteLine("errors="+errors);
         Console.Out.Flush();
-        Environment.Exit(errors==0?0:1);
+        main.Dispose();
         return errors;
     }
 }
