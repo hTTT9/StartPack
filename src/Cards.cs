@@ -46,7 +46,26 @@ namespace StartPack
         public bool Compact;                  // компактный вид: ниже карточки, мельче шрифт
 
         float sc = 1f;
+        public bool Filtered;
+        public Func<string, bool> Folded;
+        public Func<string, Color> SectionColor;
+        public Action<string> ToggleSection, RunSection;
+        public Action<Item, string, int> Transfer;
+        string dropGroup;
+        int dropY;
         int scroll;
+
+        public void RefreshList(bool reset)
+        {
+            if (reset) scroll = 0;
+            if (Selected != null && !Items.Contains(Selected)) Selected = null;
+            scroll = Math.Min(scroll, MaxScroll);
+            Invalidate();
+        }
+
+        bool Closed(string s) { return s != null && !Filtered && Folded != null && Folded(s); }
+        bool Custom { get { return Sections.Mode == Sections.Custom && SectionOf != null; } }
+
         Item hoverItem; string hoverPart;
         Item downItem; string downPart; Point downPos;
         bool dragging; int dragFrom = -1, dragTo = -1;
@@ -70,21 +89,27 @@ namespace StartPack
             tops.Clear();
             heads.Clear();
             int y = 0;
-            string prev = null;
-            bool sections = SectionOf != null && Items.Select(SectionOf).Distinct().Count() > 1;
-            foreach (Item it in Items)
+            int i = 0;
+            var names = SectionOf == null ? new List<string>() : Items.Select(SectionOf).Distinct().ToList();
+            if (Custom && !Filtered) names = Sections.Order.Concat(names).Distinct().ToList();
+            foreach (string name in names)
             {
-                string s = sections ? SectionOf(it) : null;
-                if (sections && s != prev)
+                if (name != null)
                 {
-                    heads.Add(new KeyValuePair<int, string>(y, s));
+                    heads.Add(new KeyValuePair<int, string>(y, name));
                     y += HeaderH;
-                    prev = s;
                 }
-                tops.Add(y);
-                y += CardH + Gap;
+                bool hidden = name != null && Closed(name);
+                while (i < Items.Count && Sec(i) == name)
+                {
+                    tops.Add(hidden ? -1 : y);
+                    if (!hidden) y += CardH + Gap;
+                    i++;
+                }
             }
-            contentH = Items.Count == 0 ? 0 : y - Gap + S(4);
+            while (i < Items.Count) { tops.Add(y); y += CardH + Gap; i++; }
+            contentH = Math.Max(0, y + S(4) - (tops.Count > 0 && tops[tops.Count - 1] == y - CardH - Gap ? Gap : 0));
+            scroll = Math.Min(scroll, Math.Max(0, contentH - Height));
         }
 
         int CardTop(int i) { if (tops.Count != Items.Count) Relayout(); return i >= 0 && i < tops.Count ? tops[i] : 0; }
@@ -100,14 +125,15 @@ namespace StartPack
 
         int ContentHeight { get { Relayout(); return contentH; } }
         int MaxScroll { get { return Math.Max(0, ContentHeight - Height); } }
-        bool HasBar { get { return ContentHeight > Height; } }
+        bool HasBar { get { return contentH > Height; } }
 
         public void ScrollTo(int i)
         {
-            if (i < 0) return;
+            if (i < 0 || i >= Items.Count) return;
+            if (Sec(i) != null && Closed(Sec(i)) && ToggleSection != null) ToggleSection(Sec(i));
             Relayout();
             int top = CardTop(i), bottom = top + CardH;
-            if (i == FirstOfSection(i)) top -= HeaderH;   // показать и заголовок раздела
+            if (Sec(i) != null && i == FirstOfSection(i)) top -= HeaderH;   // показать и заголовок раздела
             if (top < scroll) scroll = Math.Max(0, top);
             else if (bottom > scroll + Height) scroll = bottom - Height + S(4);
             scroll = Math.Max(0, Math.Min(MaxScroll, scroll));
@@ -196,14 +222,14 @@ namespace StartPack
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
 
-            if (Items.Count == 0)
+            Relayout();
+            if (Items.Count == 0 && (!Custom || Filtered || Sections.Order.Length == 0))
             {
-                Gfx.Text(g, EmptyText, Fonts.Ui(10.5f), new Rectangle(S(20), 0, Width - S(40), Math.Min(Height, S(260))), t.TextDim,
+                Gfx.Text(g, Filtered ? "Нет совпадений. Измените поиск или нажмите Esc." : EmptyText, Fonts.Ui(10.5f), new Rectangle(S(20), 0, Width - S(40), Math.Min(Height, S(260))), t.TextDim,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
                 return;
             }
 
-            Relayout();
             int listW = Width - (HasBar ? S(12) : 0);
             foreach (var h in heads)
             {
@@ -214,30 +240,45 @@ namespace StartPack
                 var hr = new Rectangle(S(4), hy, listW - S(8), HeaderH - Gap / 2);
                 Size hs = TextRenderer.MeasureText(caption, hf, Size.Empty, TextFormatFlags.NoPadding);
                 int hx = hr.X;
+                Color accent = SectionColor == null ? t.Accent : SectionColor(h.Value);
+                if (dragging && dropGroup == h.Value) Gfx.Fill(g, hr, S(6), Gfx.Mix(t.Bg, accent, 0.26f));
+                if (!Filtered)
+                {
+                    DrawIconBtn(g, new Rectangle(hx, hy, S(28), hr.Height), Closed(h.Value) ? "\uE76C" : "\uE70D", hoverPart == "fold:" + h.Value, t.Text);
+                    hx += S(32);
+                }
+                var play = new Rectangle(hr.Right - S(112), hy, S(112), hr.Height);
+                bool hot = hoverPart == "start:" + h.Value;
+                Gfx.Fill(g, play, S(7), Gfx.Mix(t.Bg, t.Accent, hot ? 0.24f : 0.10f));
+                Gfx.Text(g, "Запустить", Fonts.Semi(9f), new Rectangle(play.X + S(30), hy, S(80), hr.Height), t.Text,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                DrawIconBtn(g, new Rectangle(play.X, hy, S(30), hr.Height), Glyph.Play, false, t.Accent);
+                hr.Width -= S(124);
                 string hg = SectionGlyph != null ? SectionGlyph(h.Value) : null;
                 if (!string.IsNullOrEmpty(hg))
                 {
-                    Gfx.Text(g, hg, Fonts.Icons(Compact ? 9f : 10f), new Rectangle(hx, hr.Bottom - hs.Height - S(2), S(18), hs.Height + S(2)), t.Accent,
+                    Gfx.Text(g, hg, Fonts.Icons(Compact ? 9f : 10f), new Rectangle(hx, hr.Bottom - hs.Height - S(2), S(18), hs.Height + S(2)), accent,
                         TextFormatFlags.Bottom | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
                     hx += S(22);
                 }
                 bool hh = hoverPart == "section:" + h.Value;
-                Gfx.Text(g, caption, hf, new Rectangle(hx, hr.Y, hr.Right - hx, hr.Height), hh ? t.Text : t.TextDim, TextFormatFlags.Bottom | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+                Gfx.Text(g, caption, hf, new Rectangle(hx, hr.Y, hr.Right - hx, hr.Height), hh ? t.Text : Gfx.Mix(t.Text, accent, 0.25f), TextFormatFlags.EndEllipsis | TextFormatFlags.Bottom | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
                 int lineX = hx + hs.Width + S(12);
                 string note = SectionNote != null ? SectionNote(h.Value) : null;
-                if (!string.IsNullOrEmpty(note))
+                if (!string.IsNullOrEmpty(note) && lineX < hr.Right - S(80))
                 {
                     Font nf2 = Fonts.Ui(Compact ? 8.5f : 9f);
                     int nw = TextRenderer.MeasureText(note, nf2, Size.Empty, TextFormatFlags.NoPadding).Width;
-                    Gfx.Text(g, note, nf2, new Rectangle(lineX, hr.Y, nw + S(4), hr.Height), t.TextFaint, TextFormatFlags.Bottom | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+                    Gfx.Text(g, note, nf2, new Rectangle(lineX, hr.Y, Math.Min(nw + S(4), hr.Right - lineX), hr.Height), t.TextDim, TextFormatFlags.EndEllipsis | TextFormatFlags.Bottom | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
                     lineX += nw + S(12);
                 }
-                using (var pen = new Pen(t.Border, 1f))
+                if (lineX < hr.Right) using (var pen = new Pen(Gfx.Mix(t.Border, accent, 0.45f), 1f))
                     g.DrawLine(pen, lineX, hr.Bottom - hs.Height / 2, hr.Right, hr.Bottom - hs.Height / 2);
             }
 
             for (int i = 0; i < Items.Count; i++)
             {
+                if (tops[i] < 0 || tops[i] + CardH < scroll || tops[i] > scroll + Height) continue;
                 Item it = Items[i];
                 CardInfo ci = Describe != null ? Describe(it) : new CardInfo();
                 Geo geo = GeoAt(i, ci);
@@ -290,7 +331,7 @@ namespace StartPack
                 }
 
                 // текст
-                Color nameC = ci.Off ? t.TextFaint : t.Text;
+                Color nameC = ci.Off ? Gfx.Mix(t.TextDim, t.Text, 0.42f) : t.Text;
                 Font nf = Fonts.Semi(Compact ? 10f : 11f), sf = Fonts.Ui(Compact ? 9f : 9.5f);
                 int nameH = TextRenderer.MeasureText("Ag", nf).Height, subH = TextRenderer.MeasureText("Ag", sf).Height;
                 int top = geo.Card.Y + (CardH - nameH - subH - (Compact ? 0 : S(2))) / 2;
@@ -303,7 +344,7 @@ namespace StartPack
                 string status = ci.Status ?? "";
                 int stW = TextRenderer.MeasureText(status, sf, Size.Empty, TextFormatFlags.NoPadding).Width;
                 stW = Math.Min(stW, geo.Text.Right - sx);
-                Gfx.Text(g, status, sf, new Rectangle(sx, ly, stW + 1, subH), ci.Off ? t.TextFaint : (ci.Dot == t.Red ? t.Red : t.Text),
+                Gfx.Text(g, status, sf, new Rectangle(sx, ly, stW + 1, subH), ci.Off ? t.TextDim : (ci.Dot == t.Red ? t.Red : t.Text),
                     TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
                 if (!string.IsNullOrEmpty(ci.Detail) && sx + stW + S(20) < geo.Text.Right)
                     Gfx.Text(g, "   ·   " + ci.Detail, sf, new Rectangle(sx + stW, ly, geo.Text.Right - sx - stW, subH), t.TextDim,
@@ -343,16 +384,16 @@ namespace StartPack
             }
 
             // куда упадёт перетаскиваемая карточка
-            if (dragging && dragTo >= 0 && dragTo != dragFrom && dragTo != dragFrom + 1)
+            if (dragging && dragTo >= 0 && (dropGroup != null || (dragTo != dragFrom && dragTo != dragFrom + 1)))
             {
-                int y = (dragTo < Items.Count && Sec(dragTo) == Sec(dragFrom) ? CardTop(dragTo) : CardTop(dragTo - 1) + CardH + Gap) - scroll - Gap / 2;
+                int y = dropGroup != null ? dropY - scroll : (dragTo < Items.Count && Sec(dragTo) == Sec(dragFrom) ? CardTop(dragTo) : CardTop(dragTo - 1) + CardH + Gap) - scroll - Gap / 2;
                 Gfx.Fill(g, new RectangleF(S(8), y - S(2), Width - S(28), S(4)), S(2), t.Accent);
             }
 
             // тонкая полоса прокрутки
             if (HasBar)
             {
-                float ratio = Height / (float)ContentHeight;
+                float ratio = Height / (float)contentH;
                 float h = Math.Max(S(40), Height * ratio);
                 float y = (Height - h) * (scroll / (float)Math.Max(1, MaxScroll));
                 Gfx.Fill(g, new RectangleF(Width - S(6), y, S(4), h), S(2), t.SurfaceAlt);
@@ -393,10 +434,11 @@ namespace StartPack
             foreach (var h in heads)
             {
                 int hy = h.Key - scroll;
-                if (p.Y >= hy && p.Y < hy + HeaderH - Gap / 2) { part = "section:" + h.Value; return; }
+                if (p.Y >= hy && p.Y < hy + HeaderH - Gap / 2) { part = (!Filtered && p.X < S(34) ? "fold:" : p.X >= Width - (HasBar ? S(12) : 0) - S(116) ? "start:" : "section:") + h.Value; return; }
             }
             for (int i = 0; i < Items.Count; i++)
             {
+                if (tops[i] < 0 || tops[i] + CardH < scroll || tops[i] > scroll + Height) continue;
                 CardInfo ci = Describe != null ? Describe(Items[i]) : new CardInfo();
                 Geo geo = GeoAt(i, ci);
                 if (!geo.Card.Contains(p)) continue;
@@ -417,8 +459,10 @@ namespace StartPack
 
         string TipFor(Item it, string part)
         {
+            if (part != null && part.StartsWith("fold:")) return "Свернуть или развернуть раздел";
+            if (part != null && part.StartsWith("start:")) return "Запустить включённые программы раздела, включая скрытые фильтром";
             if (part != null && part.StartsWith("section:"))
-                return "Нажмите, чтобы поднять или опустить раздел.\nПорядок разделов — это и порядок «Запустить всё».";
+                return "Нажмите для настройки порядка, цвета и значка.\nПорядок разделов — это и порядок «Запустить всё».";
             if (it == null) return null;
             switch (part)
             {
@@ -443,7 +487,7 @@ namespace StartPack
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            if (downItem != null && downPart == "body" && e.Button == MouseButtons.Left && !dragging &&
+            if (!Filtered && downItem != null && Items.Contains(downItem) && downPart == "body" && e.Button == MouseButtons.Left && !dragging &&
                 (Math.Abs(e.X - downPos.X) > S(6) || Math.Abs(e.Y - downPos.Y) > S(6)))
             {
                 dragging = true;
@@ -453,12 +497,51 @@ namespace StartPack
             }
             if (dragging)
             {
+                if (dragFrom < 0 || dragFrom >= Items.Count || Items[dragFrom] != downItem)
+                {
+                    dragging = false; downItem = null; dropGroup = null; Cursor = Cursors.Default;
+                    Invalidate();
+                    return;
+                }
+                Relayout();
+                if (e.Y < S(20)) scroll = Math.Max(0, scroll - S(12));
+                else if (e.Y > Height - S(20)) scroll = Math.Min(MaxScroll, scroll + S(12));
                 int yy = e.Y + scroll, slot = Items.Count;
-                for (int i = 0; i < Items.Count; i++) if (yy < CardTop(i) + CardH / 2) { slot = i; break; }
-                int a = FirstOfSection(dragFrom), b = LastOfSection(dragFrom);
-                dragTo = Math.Max(a, Math.Min(b + 1, slot));
-                if (e.Y < S(20)) { scroll = Math.Max(0, scroll - S(12)); }
-                else if (e.Y > Height - S(20)) { scroll = Math.Min(MaxScroll, scroll + S(12)); }
+                dropGroup = null;
+                if (Custom && heads.Count > 0)
+                {
+                    var target = heads.LastOrDefault(h => h.Key <= yy);
+                    if (target.Value == null) target = heads[0];
+                    if (target.Value == Sections.NoGroup && Sec(dragFrom) != Sections.NoGroup)
+                    {
+                        dragTo = -1;
+                        Invalidate();
+                        return;
+                    }
+                    dropGroup = target.Value;
+                    dropY = target.Key + HeaderH - Gap / 2;
+                    slot = 0;
+                    for (int j = 0; j < Items.Count; j++)
+                    {
+                        if (Sec(j) != dropGroup)
+                        {
+                            if (Sections.Rank(Items[j]) < Array.IndexOf(Sections.Order, dropGroup) || dropGroup == Sections.NoGroup) slot = j + 1;
+                            else break;
+                            continue;
+                        }
+                        if (tops[j] < 0 || yy < tops[j] + CardH / 2) break;
+                        slot = j + 1;
+                        dropY = tops[j] + CardH + Gap / 2;
+                    }
+                    dragTo = slot;
+                }
+                else
+                {
+                    int a = FirstOfSection(dragFrom), b = LastOfSection(dragFrom);
+                    for (int i = a; i <= b; i++) if (yy < CardTop(i) + CardH / 2) { slot = i; break; }
+                    dragTo = Math.Max(a, Math.Min(b + 1, slot));
+                }
+
                 Invalidate();
                 return;
             }
@@ -500,19 +583,30 @@ namespace StartPack
             if (dragging)
             {
                 int from = dragFrom, to = dragTo;
+                if (Items.IndexOf(downItem) != from) from = -1;
                 dragging = false; dragFrom = -1; dragTo = -1;
                 Cursor = Cursors.Default;
                 downItem = null;
-                if (from >= 0 && to >= 0 && to != from && to != from + 1 && Reorder != null)
+                string target = dropGroup;
+                dropGroup = null;
+                if (!ClientRectangle.Contains(e.Location) || Filtered || from < 0 || from >= Items.Count) { Invalidate(); return; }
+                if (target != null && target != Sec(from) && Transfer != null)
+                    Transfer(Items[from], target, to);
+                else if (from >= 0 && to >= 0 && to != from && to != from + 1 && Reorder != null)
                     Reorder(from, to > from ? to - 1 : to);
                 Invalidate();
                 return;
             }
-            if (e.Button == MouseButtons.Left && downItem == null && downPart != null && downPart.StartsWith("section:"))
+            if (e.Button == MouseButtons.Left && downItem == null && downPart != null && (downPart.StartsWith("section:") || downPart.StartsWith("fold:") || downPart.StartsWith("start:")))
             {
                 Item hi; string hp; int hix;
                 HitTest(e.Location, out hi, out hp, out hix);
-                if (hp == downPart && SectionClick != null) SectionClick(hp.Substring(8), e.Location);
+                if (hp == downPart)
+                {
+                    if (hp.StartsWith("fold:") && ToggleSection != null) ToggleSection(hp.Substring(5));
+                    else if (hp.StartsWith("start:") && RunSection != null) RunSection(hp.Substring(6));
+                    else if (SectionClick != null) SectionClick(hp.Substring(8), e.Location);
+                }
                 downPart = null;
                 return;
             }
@@ -559,8 +653,8 @@ namespace StartPack
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
-            if (e.KeyCode == Keys.Escape) { Selected = null; Invalidate(); return; }
-            if (Selected == null || (e.KeyCode != Keys.Up && e.KeyCode != Keys.Down)) return;
+            if (e.KeyCode == Keys.Escape) { dragging = false; downItem = null; dropGroup = null; Cursor = Cursors.Default; Selected = null; Invalidate(); return; }
+            if (Filtered || Selected == null || Closed(Sec(Items.IndexOf(Selected))) || (e.KeyCode != Keys.Up && e.KeyCode != Keys.Down)) return;
             int i = Items.IndexOf(Selected);
             if (i < 0) { Selected = null; return; }
             int to = e.KeyCode == Keys.Up ? i - 1 : i + 1;

@@ -174,6 +174,9 @@ namespace StartPack
         public bool NetCheck { get; set; }       // проверять связь после запуска
         public bool Overlay { get; set; }        // маленький оверлей поверх окон
         public bool Compact { get; set; }        // компактный список: ниже карточки
+        public List<string> FoldedSections { get; set; }
+        public Dictionary<string, string> SectionIcons { get; set; }
+        public Dictionary<string, int> SectionColors { get; set; }
         public List<string> SectionOrder { get; set; }   // порядок разделов; null — обход → программы → VPN
         public string Grouping { get; set; }     // разделы: null — по типу, "custom" — свои, "none" — без разделов
         public List<string> Groups { get; set; } // свои разделы по порядку

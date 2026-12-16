@@ -103,7 +103,7 @@ namespace StartPack
             cards.Describe = Describe;
             cards.IconOf = IconOf;
             cards.SectionOf = Sections.Of;
-            cards.SectionGlyph = Sections.Glyph;
+            SetupSections();
             cards.SectionNote = SectionNote;
             cards.LinkClick += OpenCredit;
             cards.SectionClick += ShowSectionMenu;
@@ -204,9 +204,9 @@ namespace StartPack
             compactBtn.Click += delegate { SetCompact(!cfg.Compact); };
             compactTip = new ToolTip();
             bar.Controls.Add(compactBtn);
-            groupBtn = new FlatBtn("", BtnKind.Ghost, Glyph.Folder);
+            groupBtn = new FlatBtn("Разделы", BtnKind.Secondary, Glyph.Folder) { Compact = true };
             groupBtn.Fit();
-            groupBtn.Size = new Size(S(36), S(36));
+            BuildSearch();
             groupBtn.Click += delegate { ShowGroupingMenu(); };
             groupTip = new ToolTip();
             bar.Controls.Add(groupBtn);
@@ -306,16 +306,18 @@ namespace StartPack
         {
             int w = netBar.NeededWidth();
             if (compactBtn != null) compactBtn.Location = new Point(btnProfile.Right + S(8), btnProfile.Top + (btnProfile.Height - compactBtn.Height) / 2);
-            if (groupBtn != null && compactBtn != null) groupBtn.Location = new Point(compactBtn.Right + S(2), compactBtn.Top);
-            int leftUsed = groupBtn != null ? groupBtn.Right : compactBtn != null ? compactBtn.Right : btnProfile.Right;
+            if (groupBtn != null && compactBtn != null) groupBtn.Location = new Point(compactBtn.Right + S(2), btnProfile.Top);
+            searchButton.Location = new Point(groupBtn.Right + S(4), compactBtn.Top);
+            int leftUsed = searchButton.Right;
+            LayoutSearch(leftUsed);
             netBar.Width = Math.Max(S(10), Math.Min(w + S(4), bar.Width - leftUsed - S(40) - S(44)));
             netBar.Location = new Point(bar.Width - S(24) - netBar.Width, S(8));
             netBar.Invalidate();
             if (btnPing != null)
             {
-                btnPing.Visible = netBar.Targets.Count > 0;
+                btnPing.Visible = !searchOpen && netBar.Targets.Count > 0;
                 btnPing.Enabled = !netChecking;
-                btnPing.Location = new Point(netBar.Left + (netBar.Width - w) - S(4) - btnPing.Width, S(8));
+                btnPing.Location = new Point(netBar.Left - S(4) - btnPing.Width, S(8));
             }
         }
 
@@ -330,6 +332,9 @@ namespace StartPack
             autoToggle.Location = new Point(footer.Width - S(24) - autoToggle.Width, top(autoToggle));
             btnOvSettings.Location = new Point(autoToggle.Left - S(28) - btnOvSettings.Width, top(btnOvSettings));
             ovToggle.Location = new Point(btnOvSettings.Left - S(4) - ovToggle.Width, top(ovToggle));
+            int starSpace = ovToggle.Left - starBtn.Left - S(12);
+            starBtn.Text = starSpace >= S(170) ? "Звезда на GitHub" : "GitHub";
+            starBtn.Width = TextRenderer.MeasureText(starBtn.Text, Fonts.Semi(9.5f), Size.Empty, TextFormatFlags.NoPadding).Width + S(52);
             // счётчик — посередине свободного места между левой и правой группой
             int leftEdge = starBtn.Right + S(16), rightEdge = ovToggle.Left - S(16);
             lblCount.Location = new Point(leftEdge + (rightEdge - leftEdge - lblCount.Width) / 2, top(lblCount));
@@ -465,7 +470,7 @@ namespace StartPack
         void PlaceStandardButton()
         {
             if (btnStandard == null) return;
-            btnStandard.Visible = cfg.Items.Count == 0;
+            btnStandard.Visible = cfg.Items.Count == 0 && !cards.Filtered && (Sections.Mode != Sections.Custom || Sections.Order.Length == 0);
             btnStandard.Location = new Point((cards.Width - btnStandard.Width) / 2, Math.Min(cards.Height, S(260)) / 2 + S(56));
         }
 
@@ -474,6 +479,7 @@ namespace StartPack
             EnsureGroups();
             if (VpnCtl.SortLast(cfg)) SaveCfg();   // разделы: обход → программы → VPN (или свои)
             cards.Items = cfg.Items.ToList();
+            FilterCards();
             PlaceStandardButton();
             foreach (Item gone in icons.Keys.Where(k => !cfg.Items.Contains(k)).ToList()) icons.Remove(gone);
             runEntries.Clear();
@@ -486,7 +492,7 @@ namespace StartPack
             lblCount.Text = cfg.Items.Count == 0 ? "" : string.Format("{0} в списке · {1} в «Запустить всё»", cfg.Items.Count, on);
             Profile p = cfg.Active;
             btnProfile.Text = "Профиль: " + (p != null ? p.Name : "—");
-            btnProfile.Fit();
+            btnProfile.Fit(); btnProfile.Width = Math.Min(btnProfile.Width, S(180));
             SyncNetTargets();
             LayoutFooter();
             LayoutBar();
@@ -511,6 +517,7 @@ namespace StartPack
             RefreshVpn();
             WatchVpnConflict();
             Watchdog();
+            if (onlyRunning) FilterCards();
             int on = cfg.Items.Count(i => i.Enabled);
             lblCount.Text = cfg.Items.Count == 0 ? "" : string.Format("{0} в списке · {1} в «Запустить всё»", cfg.Items.Count, on);
             LayoutFooter();
@@ -1137,7 +1144,7 @@ namespace StartPack
                 cfg.StoreProfile();
                 SaveCfg();
                 SyncCards();
-                cards.ScrollTo(cfg.Items.IndexOf(f.Result));
+                RevealCard(f.Result);
                 Journal.Write("список", "добавлена «" + f.Result.Name + "»: " + f.Result.Path);
                 if (f.Result.UpdateKind.Length > 0) { var _ = CheckUpdates(false); }
                 if (f.Result.Special == "spotify") { var __ = CheckHosts(f.Result, false); }
@@ -1237,9 +1244,15 @@ namespace StartPack
             TryAutoClose();
         }
 
-        async Task RunAllCore()
+        async Task RunAllCore(string section = null)
         {
             if (runningAll) return;
+            var queue = LaunchQueue(section);
+            if (section != null && queue.Count == 0)
+            {
+                Status("В разделе «" + section + "» нет включённых карточек.");
+                return;
+            }
             runningAll = true;
             stopRun = false;
             btnRunAll.Text = "Остановить";
@@ -1249,12 +1262,12 @@ namespace StartPack
             LayoutHeader();
             int started = 0, already = 0, errors = 0;
             Profile prof = cfg.Active;
-            Journal.Write("запуск", "«Запустить всё», профиль «" + (prof != null ? prof.Name : "-") + "»");
+            Journal.Write("запуск", (section == null ? "«Запустить всё»" : "Раздел «" + section + "»") + ", профиль «" + (prof != null ? prof.Name : "-") + "»");
             Item skippedZapret = null;
-            bool vpnComing = cfg.ZapretPauseForVpn && cfg.Items.Any(v => v.Enabled && VpnCtl.IsVpn(v) && v.HappAutoConnect && Core.PathExists(v.Path));
+            bool vpnComing = cfg.ZapretPauseForVpn && queue.Any(v => v.Enabled && VpnCtl.IsVpn(v) && v.HappAutoConnect && Core.PathExists(v.Path));
             try
             {
-                foreach (Item it in cfg.Items.ToList())
+                foreach (Item it in queue)
                 {
                     if (!it.Enabled) continue;
                     if (stopRun) { Journal.Write("запуск", "остановлено пользователем перед «" + it.Name + "»"); break; }
@@ -1300,6 +1313,7 @@ namespace StartPack
             if (errors > 0) parts.Add("ошибок: " + errors);
             if (stopRun) parts.Add("остановлено вами");
             string summary = parts.Count == 0 ? "В «Запустить всё» нет ни одной программы — включите переключатели на карточках." : "Готово — " + string.Join(", ", parts) + ".";
+            if (section != null) summary = "«" + section + "» · " + summary;
             Status(summary);
             Journal.Write("запуск", summary);
             if (errors > 0 && !Visible) Notify("Не всё запустилось", summary + " Нажмите, чтобы открыть Старт-пак.", ShowFromTray);

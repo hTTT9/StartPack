@@ -71,10 +71,11 @@ namespace StartPack
             var order = Sections.Order.ToList();
             int i = order.IndexOf(section);
             var m = Menus.New();
+            SectionActions(m, section);
             ToolStripMenuItem up = Menus.Add(m.Items, "Поднять раздел «" + section + "» выше", Glyph.Up, delegate { MoveSection(section, -1); });
             up.Enabled = i > 0;
             ToolStripMenuItem down = Menus.Add(m.Items, "Опустить раздел «" + section + "» ниже", Glyph.Down, delegate { MoveSection(section, +1); });
-            down.Enabled = i < order.Count - 1;
+            down.Enabled = i >= 0 && i < order.Count - 1;
             m.Items.Add(new ToolStripSeparator());
             if (Sections.Mode == Sections.Custom)
             {
@@ -139,7 +140,7 @@ namespace StartPack
             if (runningAll)
             {
                 healthAction = null;
-                health.Set("Запускаю всё по очереди…", t.Blue, false, null);
+                health.Set("Запускаю программы…", t.Blue, false, null);
             }
             else if (netChecking)
             {
@@ -150,13 +151,13 @@ namespace StartPack
             {
                 NetTarget first = fails[0];
                 healthAction = async () => await ExplainNet(first);
-                health.Set("Не открывается: " + string.Join(", ", fails.Select(x => x.Name)) + " — нажмите, подскажу почему", t.Red, true,
-                    "Старт-пак проверит, в чём дело, и предложит исправить одной кнопкой");
+                health.Set(fails.Count == 1 ? "Нет связи: " + first.Name : "Проблемы со связью · " + fails.Count, t.Red, true,
+                    string.Join(", ", fails.Select(x => x.Name)) + ". Нажмите для диагностики.");
             }
             else if (errs.Count > 0)
             {
                 Item e = errs[0];
-                healthAction = () => { int i = cfg.Items.IndexOf(e); cards.Selected = e; cards.ScrollTo(i); cards.Focus(); };
+                healthAction = () => { RevealCard(e); cards.Focus(); };
                 health.Set(e.Name + ": " + e.Message, t.Amber, true, "Показать карточку");
             }
             else if (should.Count > 0 && up == should.Count)
@@ -168,7 +169,7 @@ namespace StartPack
             else if (up > 0)
             {
                 healthAction = null;
-                health.Set("Работает " + up + " из " + should.Count + " — «Запустить всё» откроет остальное" + note, t.TextFaint, false,
+                health.Set("Работает " + up + " из " + should.Count + note, t.TextFaint, false,
                     "Не запущены: " + string.Join(", ", should.Where(i => !Core.IsRunning(i, run)).Select(i => i.Name)));
             }
             else

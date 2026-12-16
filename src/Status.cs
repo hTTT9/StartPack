@@ -192,6 +192,12 @@ namespace StartPack
 
         public void Place(Control host)
         {
+            int maxWidth = Math.Max(S(200), host.ClientSize.Width - S(64));
+            if (Width > maxWidth)
+            {
+                Size textSize = TextRenderer.MeasureText(Text, Fonts.Ui(10f), new Size(maxWidth - S(40), 0), TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+                Size = new Size(maxWidth, Math.Min(S(80), textSize.Height + S(22)));
+            }
             Location = new Point((host.ClientSize.Width - Width) / 2, host.ClientSize.Height - Height - S(14));
         }
 

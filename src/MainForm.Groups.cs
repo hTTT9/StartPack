@@ -41,7 +41,7 @@ namespace StartPack
             m.Items.Add(new ToolStripSeparator());
             Menus.Add(m.Items, "Новый раздел…", Glyph.Add, delegate { NewGroup(null); });
             if (Sections.Mode == Sections.Custom)
-                Menus.Add(m.Items, "Подсказка: карточку в другой раздел — «⋯» → «Раздел»", "", null).Enabled = false;
+                Menus.Add(m.Items, "Перетащите карточку на заголовок раздела", "", null).Enabled = false;
             lastMenu = m;
             m.Show(groupBtn, new Point(0, groupBtn.Height));
         }
@@ -111,6 +111,7 @@ namespace StartPack
             nn = (nn ?? "").Trim();
             if (nn.Length == 0 || nn == name || cfg.Groups == null || !cfg.Groups.Contains(name)) return false;
             if (cfg.Groups.Contains(nn) || nn == Sections.NoGroup) { Status("Раздел «" + nn + "» уже есть."); return false; }
+            ChangeSectionKey(name, nn);
             cfg.Groups[cfg.Groups.IndexOf(name)] = nn;
             foreach (Item it in cfg.Items) if (it.Group == name) it.Group = nn;
             ApplyGrouping("Раздел «" + name + "» теперь называется «" + nn + "».");
@@ -128,6 +129,7 @@ namespace StartPack
         void RemoveGroup(string name)
         {
             if (cfg.Groups == null) return;
+            ChangeSectionKey(name, null);
             cfg.Groups.Remove(name);
             foreach (Item it in cfg.Items) if (it.Group == name) it.Group = null;
             ApplyGrouping("Раздел «" + name + "» удалён.");
@@ -137,8 +139,7 @@ namespace StartPack
         {
             it.Group = group;
             ApplyGrouping("«" + it.Name + "» теперь в разделе «" + group + "».");
-            cards.Selected = it;
-            cards.ScrollTo(cfg.Items.IndexOf(it));
+            RevealCard(it);
         }
 
         // «Раздел ▸» в меню карточки (свои разделы).

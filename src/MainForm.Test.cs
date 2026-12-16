@@ -21,6 +21,94 @@ namespace StartPack
 
         static bool Env(string name) { return Environment.GetEnvironmentVariable(name) == "1"; }
 
+        void TestListTools(Item app)
+        {
+            Action<bool, string> check = (ok, text) => Log((ok ? "ок  " : "ОШИБКА ") + text);
+            var original = cfg.Items.ToList();
+            var oldSize = ClientSize;
+            bool compact = cards.Compact;
+            var oldIcons = cfg.SectionIcons;
+            var oldColors = cfg.SectionColors;
+            var oldFolded = cfg.FoldedSections;
+            cfg.SectionIcons = new Dictionary<string, string>();
+            cfg.SectionColors = new Dictionary<string, int>();
+            cfg.FoldedSections = new List<string>();
+            cards.Compact = false;
+            cards.RefreshList(true);
+            Action<string, int, int> mouse = (method, x, y) =>
+                typeof(CardList).GetMethod(method, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                    .Invoke(cards, new object[] { new MouseEventArgs(MouseButtons.Left, 1, x, y, 0) });
+            Action<int, int> click = (x, y) => { mouse("OnMouseDown", x, y); mouse("OnMouseUp", x, y); };
+            string key = SectionKey("Игры");
+            ShowSectionMenu("Игры", new Point(S(60), S(20)));
+            var sub = lastMenu.Items.OfType<ToolStripMenuItem>().First(x => x.Text == "Значок");
+            sub.DropDownItems.OfType<ToolStripMenuItem>().First(x => x.Text == "Игры").PerformClick();
+            lastMenu.Close();
+            SetSectionColor(key, Color.MediumPurple);
+            click(S(14), S(14));
+            check(cards.Folded("Игры") && cards.SectionCount == 4, "сворачивание по стрелке сохраняет заголовок");
+            string file = System.IO.Path.GetTempFileName();
+            try
+            {
+                Core.ExportTo(cfg, file);
+                Config read = Core.FromFile(file);
+                check(read.FoldedSections.Contains(key) && read.SectionColors[key] == Color.MediumPurple.ToArgb()
+                    && read.SectionIcons[key] == "\uE7FC", "цвет, значок и сворачивание после загрузки");
+            }
+            finally { Sections.Configure(cfg); System.IO.File.Delete(file); }
+            Snap(this, testLog + ".folded.png");
+            SetSearch(true);
+            search.Text = app.Name.ToUpperInvariant();
+            check(cards.Items.Contains(app) && cards.Items.All(x => x.Name.ToUpperInvariant().Contains(search.Text)), "поиск внутри свёрнутого раздела");
+            search.Text = "zz_no_such_card_394";
+            check(cards.Items.Count == 0, "поиск без совпадений");
+            search.Clear();
+            runningButton.PerformClick();
+            check(onlyRunning && cards.Items.SequenceEqual(cfg.Items.Where(x => Core.IsRunning(x, running))), "фильтр запущенных программ");
+            ClientSize = new Size(S(800), S(500));
+            Application.DoEvents();
+            Snap(this, testLog + ".running-small.png");
+            check(searchField.Left >= searchButton.Right && searchField.Right <= runningButton.Left, "поиск помещается при ширине 800");
+            SetSearch(false);
+            check(starBtn.Right < ovToggle.Left && searchButton.Right < btnPing.Left, "панели не перекрываются при ширине 800");
+            Snap(this, testLog + ".small.png");
+            ClientSize = oldSize;
+            Application.DoEvents();
+            check(cards.Folded("Игры") && cfg.Items.SequenceEqual(original), "выход из поиска сохраняет порядок и сворачивание");
+            click(S(14), S(14));
+            var run = cards.RunSection;
+            string requested = null;
+            cards.RunSection = s => requested = s;
+            click(cards.Width - S(60), S(14));
+            cards.RunSection = run;
+            bool enabled = app.Enabled;
+            app.Enabled = true;
+            check(requested == "Игры" && LaunchQueue(requested).SequenceEqual(new[] { app }), "кнопка запуска выбирает только свой раздел");
+            app.Enabled = false;
+            check(LaunchQueue(requested).Count == 0, "запуск раздела пропускает выключенные программы");
+            app.Enabled = enabled;
+            AddGroup("Пустой", null);
+            SetSectionOrder(new List<string> { "Игры", "Пустой", Sections.Bypass, Sections.Apps, Sections.Vpn });
+            ToggleSection("Пустой");
+            cards.RefreshList(true);
+            mouse("OnMouseDown", S(165), S(68));
+            mouse("OnMouseMove", S(165), S(134));
+            mouse("OnMouseUp", S(165), S(134));
+            check(app.Group == "Пустой" && !cards.Folded("Пустой") && cfg.Items.Count == original.Count,
+                "перенос на свёрнутый пустой раздел без смены индекса");
+            mouse("OnMouseDown", S(165), S(99));
+            mouse("OnMouseMove", S(165), S(22));
+            mouse("OnMouseUp", S(165), S(22));
+            check(app.Group == "Игры" && cfg.Items.SequenceEqual(original), "обратное перетаскивание на заголовок");
+            RemoveGroup("Пустой");
+            cards.Compact = compact;
+            Snap(this, testLog + ".styled.png");
+            cfg.SectionIcons = oldIcons;
+            cfg.SectionColors = oldColors;
+            cfg.FoldedSections = oldFolded;
+            cards.RefreshList(true);
+        }
+
         async Task RunTest()
         {
             int previousLines = System.IO.File.Exists(testLog) ? System.IO.File.ReadLines(testLog).Count() : 0;
@@ -345,6 +433,7 @@ namespace StartPack
                         Log((Sections.Of(app) == "Игры" && Sections.Order.Contains("Игры") ? "ок  " : "ОШИБКА ") + "новый раздел «Игры», в нём «" + app.Name + "»");
                         SetSectionOrder(new List<string> { "Игры", Sections.Bypass, Sections.Apps, Sections.Vpn });
                         Log((cfg.Items[0] == app ? "ок  " : "ОШИБКА ") + "раздел «Игры» поднят наверх: первая карточка «" + cfg.Items[0].Name + "»");
+                        TestListTools(app);
                         Snap(this, testLog + ".groups-custom.png");
                         RenameGroupTo("Игры", "Мои игры");
                         Log((app.Group == "Мои игры" && !cfg.Groups.Contains("Игры") ? "ок  " : "ОШИБКА ") + "раздел переименован: " + string.Join(", ", cfg.Groups));

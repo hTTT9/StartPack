@@ -62,7 +62,7 @@ namespace StartPack
             int x = Math.Max(0, Width - NeededWidth());
             foreach (NetTarget t in Targets)
             {
-                int w = PillW(t);
+                int w = Math.Min(PillW(t), Math.Max(S(10), (Width + S(8)) / Targets.Count - S(8)));
                 pills.Add(new Rectangle(x, (Height - S(30)) / 2, w, S(30)));
                 x += w + S(8);
             }
@@ -87,10 +87,14 @@ namespace StartPack
                 Color dot = t.State == "ok" ? th.Green : t.State == "fail" ? th.Red : t.State == "checking" ? th.Blue : th.TextFaint;
                 // точка и надпись — по центру таблетки (ширина у таблетки постоянная)
                 int d = S(8);
-                int tw = TextRenderer.MeasureText(Label(t), F, Size.Empty, TextFormatFlags.NoPadding).Width;
+                string label = Label(t);
+                if (TextRenderer.MeasureText(label, F, Size.Empty, TextFormatFlags.NoPadding).Width + S(26) > r.Width) label = t.Name;
+                if (TextRenderer.MeasureText(label, F, Size.Empty, TextFormatFlags.NoPadding).Width + S(18) > r.Width)
+                    label = label.Substring(0, Math.Min(3, label.Length)) + "…";
+                int tw = TextRenderer.MeasureText(label, F, Size.Empty, TextFormatFlags.NoPadding).Width;
                 int cx = r.X + (r.Width - (d + S(6) + tw)) / 2;
                 using (var b = new SolidBrush(dot)) g.FillEllipse(b, cx, r.Y + (r.Height - d) / 2, d, d);
-                Gfx.Text(g, Label(t), F, new Rectangle(cx + d + S(6), r.Y, tw + S(4), r.Height), t.State == "fail" ? th.Red : th.Text,
+                Gfx.Text(g, label, F, new Rectangle(cx + d + S(6), r.Y, tw + S(4), r.Height), t.State == "fail" ? th.Red : th.Text,
                     TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
             }
         }
@@ -101,7 +105,7 @@ namespace StartPack
             int h = pills.FindIndex(r => r.Contains(e.Location));
             if (h != hover) { hover = h; Invalidate(); }
             string tt = null;
-            if (h >= 0)
+            if (h >= 0 && h < Targets.Count)
             {
                 NetTarget t = Targets[h];
                 tt = t.State == "ok" ? (t.ViaProxy ? "Telegram работает через TG WS Proxy" + (t.Ms >= 0 ? ": " + t.Ms + " мс до сервера прокси" : "") : t.Name + " отвечает (" + t.Ms + " мс)" + (t.ViaSocks > 0 ? " через ByeDPI" : "")) + ". Нажмите, чтобы проверить ещё раз."
