@@ -575,7 +575,7 @@ namespace StartPack
                 bool due = OfferDue(null, null, "3.9.5", now) && !OfferDue("3.9.5", at, "3.9.5", now) && OfferDue("3.9.5", old, "3.9.5", now) && OfferDue("3.9.5", at, "3.9.6", now);
                 Log((due ? "ок  " : "ОШИБКА ") + "окно обновления: сразу, не чаще раза в 3 дня, о новой версии — сразу");
                 var rt = WhatsNew.FromJson(WhatsNew.ToJson(), Core.Version);
-                Log((rt.Count == WhatsNew.Current.Items.Count && rt[0].Title == "Очень важное обновление" && rt.All(x => x.Action == null) && rt[0].Steps.Length == WhatsNew.Current.Items[0].Steps.Length ? "ок  " : "ОШИБКА ") +
+                Log((rt.Count == WhatsNew.Current.Items.Count && rt[0].Title == "Уведомления об обновлениях" && rt.All(x => x.Title.IndexOf("очень важное обновление", StringComparison.OrdinalIgnoreCase)<0) && rt.All(x => x.Action == null) && rt[0].Steps.Length == WhatsNew.Current.Items[0].Steps.Length ? "ок  " : "ОШИБКА ") +
                     "whatsnew.json: новинок " + rt.Count + ", с шагами и «Подробнее», без кнопок новой версии");
                 string startTheme = Theme.Current.Dark ? "dark" : "light";
                 foreach (string th in new[] { startTheme, startTheme == "dark" ? "light" : "dark" })

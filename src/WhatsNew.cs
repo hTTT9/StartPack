@@ -34,7 +34,7 @@ namespace StartPack
                 {
                     new NewsItem
                     {
-                        Glyph = StartPack.Glyph.Download, Title = "Очень важное обновление",
+                        Glyph = StartPack.Glyph.Download, Title = "Уведомления об обновлениях",
                         Short = "В версии 3.9.5 исправлен показ окна обновления при открытии из трея.",
                         Details = "Если новая версия найдена в фоне, Старт-пак предложит её при открытии окна. После выбора «Позже» напоминание появится не раньше чем через три дня."
                     },
@@ -58,8 +58,8 @@ namespace StartPack
                 {
                     new NewsItem
                     {
-                        Glyph = StartPack.Glyph.Star, Title = "Очень важное обновление",
-                        Short = "Рекомендуем установить 3.9.4. Исправлена проверка подписи Cloudflare WARP, добавлена поддержка zapret 2.0.",
+                        Glyph = StartPack.Glyph.Star, Title = "3.9.4 — очень важное обновление",
+                        Short = "Исправлена проверка подписи Cloudflare WARP, добавлена поддержка zapret 2.0.",
                         Details = "Проверка издателя теперь учитывает полное имя Cloudflare, Inc. В главном окне снова доступны проверка и починка hosts для Spotify и управление подключением VPN."
                     },
                     new NewsItem
