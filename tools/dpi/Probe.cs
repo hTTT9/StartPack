@@ -66,6 +66,42 @@ class Probe
             b.Save(Path.Combine(folder,name+".png"),System.Drawing.Imaging.ImageFormat.Png);
         }
     }
+    static void CheckColumns(MainForm main)
+    {
+        var source=Walk(main).OfType<CardList>().Single();
+        using(var list=new CardList())
+        {
+            list.SectionOf=it=>"Test";
+            list.Describe=source.Describe;
+            list.Items=source.Items.Where(it=>Credits.For(it)!=null).ToList();
+            if(list.Items.Count!=3) throw new Exception("Expected three project links");
+            foreach(int mode in new[]{0,1,2})
+            {
+                list.Style(new Config{Compact=mode==1,Tiles=mode==2});
+                list.Size=new Size(main.ClientSize.Width,main.ClientSize.Height*3);
+                list.RefreshList(true);
+                var play=list.SectionPlay(0);
+                for(int i=0;i<list.Items.Count;i++)
+                {
+                    Item it=list.Items[i], hit;
+                    var info=list.Describe(it);
+                    var g=list.GeoAt(i,info);
+                    string part; int index;
+                    list.HitTest(new Point(g.Link.Left+g.Link.Width/2,g.Link.Top+g.Link.Height/2),out hit,out part,out index);
+                    if(hit!=it || part!="link" || info.Link!=Credits.For(it).Url || !info.LinkTip.Contains("Star") ||
+                       g.Link.IntersectsWith(g.Menu) || g.Link.IntersectsWith(g.Run) || g.Link.IntersectsWith(g.Text))
+                        throw new Exception("Project link: "+it.Name);
+                    if(list.Tiles) continue;
+                    if(play.Left!=g.Toggle.Left || play.Width!=g.Toggle.Width) throw new Exception("Switch column");
+                    list.HitTest(new Point(play.Left+1,play.Height/2),out hit,out part,out index);
+                    if(part!="start:Test") throw new Exception("Section play");
+                    list.HitTest(new Point(g.Menu.Left+g.Menu.Width/2,play.Height/2),out hit,out part,out index);
+                    if(part!="section:Test") throw new Exception("Section menu");
+                }
+            }
+        }
+    }
+
     [STAThread] static int Main(string[] args)
     {
         folder=args[0];
@@ -79,15 +115,16 @@ class Probe
         Core.Frozen=true;
         Theme.Apply("dark");
         var c=new Config {Items=new List<Item>(), Tray=false,NetCheck=false,Overlay=false, Theme="dark"};
-        foreach (string key in new[]{"zapret","byedpi","spotify","Telegram","Discord","warp","happ"})
+        foreach (string key in new[]{"zapret","byedpi","tgws","spotify","Telegram","Discord","warp","happ"})
         {
-            var it=new Item {Name=key=="byedpi"?"Обход для выбранных программ (ByeDPI)":key, Special=key=="zapret"?"":key, UpdateKind=key=="zapret"?"zapret":"",Enabled=true};
+            var it=new Item {Repo=key=="tgws"?"Flowseal/tg-ws-proxy":"",Name=key=="byedpi"?"Обход для выбранных программ (ByeDPI)":key, Special=key=="zapret"?"":key, UpdateKind=key=="zapret"?"zapret":"",Enabled=true};
             it.Normalize(); c.Items.Add(it);
         }
         c.EnsureProfiles();
         Sections.Configure(c);
         var main=new MainForm(c,false,true,null,null);
         Shot(main,"main");
+        CheckColumns(main);
         main.Size=main.MinimumSize;
         Shot(main,"small");
         var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;

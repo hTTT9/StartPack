@@ -79,7 +79,8 @@ namespace StartPack
             var run = cards.RunSection;
             string requested = null;
             cards.RunSection = s => requested = s;
-            click(cards.Width - S(60), S(14));
+            var play=cards.SectionPlay(0);
+            click(play.Left+play.Width/2, S(14));
             cards.RunSection = run;
             bool enabled = app.Enabled;
             app.Enabled = true;
@@ -533,6 +534,12 @@ namespace StartPack
                     toast.Visible = false;
                     await Task.Delay(200);
                     Snap(this, testLog + ".ui-compact-" + th + ".png");
+                    var initialSize=ClientSize;
+                    ClientSize=new Size(S(1760),initialSize.Height);
+                    Application.DoEvents();
+                    Snap(this,testLog+".wide-"+th+".png");
+                    ClientSize=initialSize;
+                    Application.DoEvents();
                     cards.Compact = false;
                     cards.Tiles = true;
                     cards.RefreshList(true);
@@ -557,7 +564,7 @@ namespace StartPack
             if (Env("STARTPACK_TEST_NEWS"))
             {
                 // «Что нового», знакомство, «Вышла новая версия» — в обеих темах
-                Log((WhatsNew.Since("3.9.3").Count == 1 && WhatsNew.Since(Core.Version).Count == 0 && WhatsNew.Current != null ? "ок  " : "ОШИБКА ") +
+                Log((WhatsNew.Since("3.9.3").Count == 2 && WhatsNew.Since("3.9.4").Count == 1 && WhatsNew.Since(Core.Version).Count == 0 && WhatsNew.Current != null ? "ок  " : "ОШИБКА ") +
                     "«Что нового» после обновления с 3.9.3: выпусков " + WhatsNew.Since("3.9.3").Count + ", новинок " + WhatsNew.Since("3.9.3").Sum(r => r.Items.Count));
                 string notes = "- Первая новинка с **жирным** словом.\n- Вторая новинка, [ссылка](https://example.com).\n\nКак установить: скачайте архив.";
                 var parsed = WhatsNew.FromNotes(notes);
@@ -616,7 +623,7 @@ namespace StartPack
                     using (var f = new WhatsNewForm("Вышел Старт-пак 3.9.5", "У вас " + Core.Version + ". Обновление займёт несколько секунд: Старт-пак скачает новую версию с GitHub, проверит её и перезапустится. Список программ и настройки сохранятся.",
                         WhatsNew.FromNotes(notes), "Обновить сейчас", "Позже", "Подробнее на GitHub", SelfUpdate.ReleasesPage))
                         SnapDialog(f, testLog + ".update-offer-" + th + ".png");
-                    using (var f = new WhatsNewForm("Вышел Старт-пак 3.9.4", "У вас 3.9.3. Вот что изменится — «Подробнее» расскажет о каждой новинке. Обновление займёт несколько секунд: Старт-пак скачает новую версию с GitHub, проверит её и перезапустится. Список программ и настройки сохранятся.",
+                    using (var f = new WhatsNewForm("Вышел Старт-пак 3.9.5", "У вас 3.9.4. Вот что изменится — «Подробнее» расскажет о каждой новинке. Обновление займёт несколько секунд: Старт-пак скачает новую версию с GitHub, проверит её и перезапустится. Список программ и настройки сохранятся.",
                         rt, "Обновить сейчас", "Позже", "Подробнее на GitHub", SelfUpdate.ReleasesPage))
                         SnapDialog(f, testLog + ".update-offer-rich-" + th + ".png");
                 }

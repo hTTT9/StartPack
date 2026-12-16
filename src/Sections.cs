@@ -83,13 +83,13 @@ namespace StartPack
             {
                 case "zapret":
                     return new Project { Url = "https://github.com/Flowseal/zapret-discord-youtube", Who = "zapret от Flowseal",
-                        Tip = "zapret — бесплатный проект Flowseal на GitHub (ядро — bol-van/zapret).\nОткрыть страницу проекта. Звезда ⭐ на GitHub — простой способ сказать авторам спасибо." };
+                        Tip = "zapret — бесплатный проект Flowseal на GitHub (ядро — bol-van/zapret).\nОткрыть проект на GitHub. Чтобы поддержать авторов, нажмите Star." };
                 case "byedpi":
                     return new Project { Url = "https://github.com/hufrea/byedpi", Who = "ByeDPI от hufrea",
-                        Tip = "ByeDPI — бесплатный проект hufrea на GitHub.\nОткрыть страницу проекта. Звезда ⭐ на GitHub — простой способ сказать автору спасибо." };
+                        Tip = "ByeDPI — бесплатный проект hufrea на GitHub.\nОткрыть проект на GitHub. Чтобы поддержать автора, нажмите Star." };
                 case "tgws":
                     return new Project { Url = "https://github.com/Flowseal/tg-ws-proxy", Who = "TG WS Proxy от Flowseal",
-                        Tip = "TG WS Proxy — бесплатный проект Flowseal на GitHub.\nОткрыть страницу проекта. Звезда ⭐ на GitHub — простой способ сказать автору спасибо." };
+                        Tip = "TG WS Proxy — бесплатный проект Flowseal на GitHub.\nОткрыть проект на GitHub. Чтобы поддержать автора, нажмите Star." };
             }
             return null;
         }

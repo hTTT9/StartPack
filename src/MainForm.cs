@@ -596,7 +596,7 @@ namespace StartPack
                 ci.Chips.Add(new KeyValuePair<string, string>("bdapps", nApps > 0 ? "Программы: " + nApps : "Выбрать программы"));
             }
             if (it.ViaBypass && Bypass.ProxyKind(it) != null) detail.Add("через обход");
-            Credits.Project cr = demo ? null : Credits.For(it);
+            Credits.Project cr = Credits.For(it);
             if (cr != null) { ci.Link = cr.Url; ci.LinkTip = cr.Tip; }
 
             if (it.Special == "spotify" && HostsFix.Valid(it.HostsFixDir))

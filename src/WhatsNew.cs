@@ -29,6 +29,24 @@ namespace StartPack
         {
             new NewsRelease
             {
+                Version = "3.9.5",
+                Items =
+                {
+                    new NewsItem
+                    {
+                        Title = "Поддержка авторов на GitHub",
+                        Short = "У TG WS Proxy, zapret и ByeDPI появилась звезда на карточке.",
+                        Details = "Нажмите звезду, чтобы открыть страницу проекта. Если хотите поддержать авторов, нажмите Star на GitHub."
+                    },
+                    new NewsItem
+                    {
+                        Title = "Ровные строки в списке",
+                        Short = "Статусы выровнены в одну колонку. Кнопки запуска разделов и меню стоят точно над переключателями и меню программ."
+                    }
+                }
+            },
+            new NewsRelease
+            {
                 Version = "3.9.4",
                 Items =
                 {

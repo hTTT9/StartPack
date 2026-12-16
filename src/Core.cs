@@ -18,8 +18,8 @@ using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("Старт-пак")]
 [assembly: System.Reflection.AssemblyProduct("Старт-пак")]
-[assembly: System.Reflection.AssemblyVersion("3.9.4.0")]
-[assembly: System.Reflection.AssemblyFileVersion("3.9.4.0")]
+[assembly: System.Reflection.AssemblyVersion("3.9.5.0")]
+[assembly: System.Reflection.AssemblyFileVersion("3.9.5.0")]
 
 namespace StartPack
 {
@@ -283,7 +283,7 @@ namespace StartPack
         public const string Title = "Старт-пак";
         public const string IpsetNone = "203.0.113.113/32";
         public const int ConfigVersion = 7;
-        public const string Version = "3.9.4";
+        public const string Version = "3.9.5";
 
         public static bool FirstRun;
 

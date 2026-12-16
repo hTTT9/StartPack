@@ -219,7 +219,7 @@ namespace StartPack
 
         // ---------- разметка карточки
 
-        class Geo
+        internal class Geo
         {
             public Rectangle Card, Toggle, Icon, Run, Menu, Badge, Text, Link;
             public List<KeyValuePair<string, Rectangle>> Chips = new List<KeyValuePair<string, Rectangle>>();
@@ -233,7 +233,37 @@ namespace StartPack
             return c.Value;
         }
 
-        Geo GeoAt(int i, CardInfo ci)
+        int ListRight { get { return Width - (HasBar ? S(12) : 0) - 1; } }
+        int IconSize { get { return Compact ? S(32) : S(40); } }
+        int TextLeft { get { return S(24) + IconSize + S(16); } }
+
+        // Единые колонки для заголовков, карточек и проверки попадания мыши.
+        Rectangle MenuColumn(int right, int cy, int height)
+        {
+            int w = Compact ? S(30) : S(34);
+            return new Rectangle(right-S(8)-w, cy-height/2, w, height);
+        }
+        Rectangle SwitchColumn(Rectangle menu, int cy, int height)
+        {
+            int w = Compact ? S(34) : S(40);
+            return new Rectangle(menu.Left-S(12)-w, cy-height/2, w, height);
+        }
+        internal Rectangle SectionPlay(int top)
+        {
+            int h = HeaderH-Gap/2, cy = top+h/2;
+            return SwitchColumn(MenuColumn(ListRight,cy,h),cy,h);
+        }
+        int QuickWidth { get { return ListRight<S(900) ? S(106) : S(125); } }
+        int StatusLeft
+        {
+            get
+            {
+                int runLeft=SectionPlay(0).Left-S(18)-ActionW;
+                return Math.Min(ListRight/2, runLeft-2*QuickWidth-S(108));
+            }
+        }
+
+        internal Geo GeoAt(int i, CardInfo ci)
         {
             var g = new Geo();
             int w = Width - (HasBar ? S(12) : 0);
@@ -248,6 +278,8 @@ namespace StartPack
                 g.Icon=new Rectangle(left+S(20),top+S(20),S(42),S(42));
                 g.Text=new Rectangle(left+S(74),top+S(8),width-S(118),S(76));
                 g.Menu=new Rectangle(g.Card.Right-S(38),top+S(10),S(32),S(32));
+                if (!string.IsNullOrEmpty(ci.Link))
+                    g.Link=new Rectangle(g.Menu.Left,g.Menu.Bottom+S(2),g.Menu.Width,S(32));
                 g.Toggle=new Rectangle(left+S(20),g.Card.Bottom-S(39),S(38),S(21));
                 if(ci.Action!=null) g.Run=new Rectangle(g.Card.Right-S(14)-ActionW,g.Card.Bottom-S(44),ActionW,S(32));
                 for (int j=0;j<quick.Count;j++)
@@ -260,11 +292,11 @@ namespace StartPack
                 return g;
             }
             int cy = g.Card.Y + CardH / 2;
-            int tw = Compact ? S(34) : S(40), th = Compact ? S(18) : S(22), ic = Compact ? S(32) : S(40);
+            int th = Compact ? S(18) : S(22), ic = IconSize;
             g.Icon = new Rectangle(S(24), cy-ic/2, ic, ic);
             int mb=Compact?S(30):S(34);
-            g.Menu=new Rectangle(g.Card.Right-mb-S(8),cy-mb/2,mb,mb);
-            g.Toggle=new Rectangle(g.Menu.Left-tw-S(12),cy-th/2,tw,th);
+            g.Menu=MenuColumn(g.Card.Right,cy,mb);
+            g.Toggle=SwitchColumn(g.Menu,cy,th);
             int x=g.Toggle.Left-S(18);
             if (ci.Action != null)
             {
@@ -273,7 +305,7 @@ namespace StartPack
             }
             for(int j=quick.Count-1;j>=0;j--)
             {
-                int cw=TextRenderer.MeasureText(QuickLabel(quick[j],false),Fonts.Semi(9.5f)).Width+S(16);
+                int cw=QuickWidth;
                 x-=cw;
                 g.Chips.Add(new KeyValuePair<string,Rectangle>(quick[j].Key,new Rectangle(x,cy-Ctl/2,cw,Ctl)));
                 x-=S(6);
@@ -283,7 +315,12 @@ namespace StartPack
                 g.Badge=new Rectangle(x-ActionW,cy-Ctl/2,ActionW,Ctl);
                 x=g.Badge.Left-S(8);
             }
-            int textLeft=g.Icon.Right+S(16);
+            if (!string.IsNullOrEmpty(ci.Link))
+            {
+                g.Link=new Rectangle(x-mb,cy-mb/2,mb,mb);
+                x=g.Link.Left-S(4);
+            }
+            int textLeft=TextLeft;
             g.Text=new Rectangle(textLeft,g.Card.Y,Math.Max(S(40),x-textLeft-S(10)),CardH);
             return g;
         }
@@ -353,32 +390,33 @@ namespace StartPack
                     DrawIconBtn(g, new Rectangle(hx, hy, S(28), hr.Height), Closed(h.Value) ? "\uE76C" : "\uE70D", hoverPart == "fold:" + h.Value, t.Text);
                     hx += S(32);
                 }
-                DrawIconBtn(g,new Rectangle(hr.Right-S(32),hy,S(32),hr.Height),Glyph.More,hoverPart=="section:"+h.Value,t.Text);
-                var play = new Rectangle(hr.Right - S(72), hy, S(36), hr.Height);
+                var menu=MenuColumn(ListRight,hy+hr.Height/2,hr.Height);
+                DrawIconBtn(g,menu,Glyph.More,hoverPart=="section:"+h.Value,t.Text);
+                var play = SectionPlay(hy);
                 bool hot = hoverPart == "start:" + h.Value;
                 Gfx.Fill(g, play, S(7), Gfx.Mix(t.Bg, t.Accent, hot ? 0.24f : 0.10f));
                 DrawIconBtn(g, play, Glyph.Play, hot, t.Accent);
-                hr.Width -= S(86);
+                hr.Width = play.Left-S(12)-hr.Left;
                 string hg = SectionGlyph != null ? SectionGlyph(h.Value) : null;
                 if (!string.IsNullOrEmpty(hg))
                 {
-                    Gfx.Text(g, hg, Fonts.Icons(Compact ? 9f : 10f), new Rectangle(hx, hr.Bottom - hs.Height - S(2), S(18), hs.Height + S(2)), accent,
-                        TextFormatFlags.Bottom | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
-                    hx += S(22);
+                    Gfx.Text(g, hg, Fonts.Icons(Compact ? 9f : 10f), new Rectangle(S(24), hr.Y, IconSize, hr.Height), accent,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+                    hx = TextLeft;
                 }
                 bool hh = hoverPart == "section:" + h.Value;
-                Gfx.Text(g, caption, hf, new Rectangle(hx, hr.Y, hr.Right - hx, hr.Height), hh ? t.Text : Gfx.Mix(t.Text, accent, 0.25f), TextFormatFlags.EndEllipsis | TextFormatFlags.Bottom | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+                Gfx.Text(g, caption, hf, new Rectangle(hx, hr.Y, hr.Right - hx, hr.Height), hh ? t.Text : Gfx.Mix(t.Text, accent, 0.25f), TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
                 int lineX = hx + hs.Width + S(12);
                 string note = SectionNote != null ? SectionNote(h.Value) : null;
                 if (!string.IsNullOrEmpty(note) && lineX < hr.Right - S(80))
                 {
                     Font nf2 = Fonts.Ui(Compact ? 8.5f : 9f);
                     int nw = TextRenderer.MeasureText(note, nf2, Size.Empty, TextFormatFlags.NoPadding).Width;
-                    Gfx.Text(g, note, nf2, new Rectangle(lineX, hr.Y, Math.Min(nw + S(4), hr.Right - lineX), hr.Height), t.TextDim, TextFormatFlags.EndEllipsis | TextFormatFlags.Bottom | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+                    Gfx.Text(g, note, nf2, new Rectangle(lineX, hr.Y, Math.Min(nw + S(4), hr.Right - lineX), hr.Height), t.TextDim, TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
                     lineX += nw + S(12);
                 }
                 if (hh && lineX < hr.Right) using (var pen = new Pen(t.Border, 1f))
-                    g.DrawLine(pen, lineX, hr.Bottom - hs.Height / 2, hr.Right, hr.Bottom - hs.Height / 2);
+                    g.DrawLine(pen, lineX, hr.Y + hr.Height / 2, hr.Right, hr.Y + hr.Height / 2);
             }
 
             for (int i = 0; i < Items.Count; i++)
@@ -456,15 +494,16 @@ namespace StartPack
                 Color nameC = ci.Off ? Gfx.Mix(t.TextDim, t.Text, 0.42f) : t.Text;
                 Font nf = Fonts.Semi((Compact ? 10.5f : 12f)+textStep), sf = Fonts.Ui((Compact ? 9f : 9.5f)+textStep);
                 int nameH = TextRenderer.MeasureText("Ag", nf).Height, subH = TextRenderer.MeasureText("Ag", sf).Height;
-                bool inline = !Tiles && geo.Text.Width >= S(390);
-                int nameW = inline ? (int)(geo.Text.Width * .62f) : geo.Text.Width;
+                // При нехватке места весь список одновременно переходит на две строки.
+                bool inline = !Tiles && StatusLeft >= TextLeft + S(285);
+                int nameW = inline ? StatusLeft - geo.Text.X - S(10) : geo.Text.Width;
                 bool wrap = Tiles && TextRenderer.MeasureText(it.Name,nf).Width > nameW;
                 if (wrap) nameH *= 2;
                 int top = geo.Text.Y + (geo.Text.Height - nameH - (inline ? 0 : subH + S(2))) / 2;
                 Gfx.Text(g, it.Name, nf, new Rectangle(geo.Text.X, top, nameW, nameH), nameC,
                     TextFormatFlags.EndEllipsis | (wrap ? TextFormatFlags.WordBreak : TextFormatFlags.SingleLine) | TextFormatFlags.NoPadding);
                 int ly = inline ? geo.Text.Y + (geo.Text.Height-subH)/2 : top + nameH + S(2);
-                int sx = geo.Text.X + (inline ? nameW + S(10) : 0);
+                int sx = inline ? StatusLeft : geo.Text.X;
                 Color statusColor = ci.Dot == t.Red ? t.Red : ci.Running ? t.Green : t.TextDim;
                 Gfx.Text(g, ci.Status ?? "", sf, new Rectangle(sx, ly, geo.Text.Right-sx, subH), statusColor,
                     TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
@@ -482,7 +521,8 @@ namespace StartPack
                     var action=ci.Chips.First(c=>c.Key==ch.Key);
                     bool hot=hov && hoverPart=="chip:"+ch.Key;
                     string caption=QuickLabel(action,false);
-                    if(TextRenderer.MeasureText(caption,Fonts.Semi(9.5f)).Width+S(6)>ch.Value.Width)
+                    string longest=action.Key=="fixhosts" ? "Проверить hosts" : caption;
+                    if(TextRenderer.MeasureText(longest,Fonts.Semi(9.5f),Size.Empty,TextFormatFlags.NoPadding).Width+S(8)>ch.Value.Width)
                         caption=QuickLabel(action,true);
                     Gfx.Fill(g,ch.Value,S(7),hot?Gfx.Mix(t.SurfaceAlt,t.Accent,.16f):t.SurfaceAlt);
                     Gfx.Text(g,caption,Fonts.Semi(9.5f),ch.Value,t.Text,TextFormatFlags.NoPadding|TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine);
@@ -562,14 +602,14 @@ namespace StartPack
 
         // ---------- мышь
 
-        void HitTest(Point p, out Item item, out string part, out int index)
+        internal void HitTest(Point p, out Item item, out string part, out int index)
         {
             item = null; part = null; index = -1;
             Relayout();
             foreach (var h in heads)
             {
                 int hy = h.Key - scroll;
-                if (p.Y >= hy && p.Y < hy + HeaderH - Gap / 2) { part = (!Filtered && p.X < S(34) ? "fold:" : p.X >= Width - (HasBar ? S(12) : 0) - S(76) && p.X < Width - (HasBar ? S(12) : 0) - S(40) ? "start:" : "section:") + h.Value; return; }
+                if (p.Y >= hy && p.Y < hy + HeaderH - Gap / 2) { part = (!Filtered && p.X < S(34) ? "fold:" : SectionPlay(hy).Contains(p) ? "start:" : "section:") + h.Value; return; }
             }
             for (int i = 0; i < Items.Count; i++)
             {
@@ -769,7 +809,12 @@ namespace StartPack
                 {
                     if (hp.StartsWith("fold:") && ToggleSection != null) ToggleSection(hp.Substring(5));
                     else if (hp.StartsWith("start:") && RunSection != null) RunSection(hp.Substring(6));
-                    else if (SectionClick != null) SectionClick(hp.Substring(8), e.Location);
+                    else if (SectionClick != null)
+                    {
+                        int top=heads.First(h=>h.Value==hp.Substring(8)).Key-scroll;
+                        var menu=MenuColumn(ListRight,top+(HeaderH-Gap/2)/2,HeaderH-Gap/2);
+                        SectionClick(hp.Substring(8),menu.Contains(e.Location) ? new Point(menu.Left,menu.Bottom) : e.Location);
+                    }
                 }
                 downPart = null;
                 return;
@@ -789,7 +834,11 @@ namespace StartPack
                 else if (RunClick != null) RunClick(it);
             }
             else if (part == "body") { Selected = it; Invalidate(); }
-            else if (part == "menu" && MenuClick != null) MenuClick(it, new Point(e.X, e.Y));
+            else if (part == "menu" && MenuClick != null)
+            {
+                var menu=GeoAt(idx,new CardInfo()).Menu;
+                MenuClick(it,new Point(menu.Left,menu.Bottom));
+            }
             else if (part == "link" && LinkClick != null) LinkClick(it);
             else if (part == "badge" && BadgeClick != null) BadgeClick(it);
             else if (part != null && part.StartsWith("chip:") && ChipClick != null) ChipClick(it, part.Substring(5));
