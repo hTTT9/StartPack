@@ -48,7 +48,8 @@ jobs:
       - name: Снимки окна без экрана
         run: |
           sudo apt-get install -y fontconfig fonts-dejavu-core
-          linux/out/publish/startpack --screenshots shots
+          LC_ALL=C STARTPACK_EXPECT_TITLE=StartPack linux/out/publish/startpack --screenshots shots/en
+          LC_ALL=ru_RU.UTF-8 STARTPACK_EXPECT_TITLE=Старт-пак linux/out/publish/startpack --screenshots shots/ru
 
       - name: AppImage запускается
         run: |

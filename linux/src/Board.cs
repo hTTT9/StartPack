@@ -30,7 +30,7 @@ public partial class MainWindow
                 SizeToContent = SizeToContent.Height,
                 CanResize = false,
                 Topmost = true,
-                Title = "Старт-пак · Оверлей",
+                Title = Language.Text("Старт-пак · Оверлей", "StartPack · Overlay"),
                 ShowInTaskbar = false,
                 SystemDecorations = SystemDecorations.None,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner
@@ -43,9 +43,9 @@ public partial class MainWindow
         }
         var content = new StackPanel { Spacing = 5, Margin = new Thickness(12, 6) };
         var head = new Grid { ColumnDefinitions = new("*,Auto") };
-        var close = IconButton("×", "Скрыть оверлей");
+        var close = IconButton("×", Language.Text("Скрыть оверлей", "Hide overlay"));
         close.Click += (_, _) => overlayControl.IsChecked = false;
-        Put(head, Ui.Text($"Старт-пак · работает {C.Items.Count(e.IsRunning)} из {C.Items.Count}", 14, Pal.Text, FontWeight.SemiBold), 0);
+        Put(head, Ui.Text(Language.Text($"Старт-пак · работает {C.Items.Count(e.IsRunning)} из {C.Items.Count}", $"StartPack · {C.Items.Count(e.IsRunning)} of {C.Items.Count} running"), 14, Pal.Text, FontWeight.SemiBold), 0);
         Put(head, close, 1); content.Children.Add(head);
         var running = string.Join(", ", C.Items.Where(e.IsRunning).Select(i => i.Name));
         if (running.Length > 0) content.Children.Add(Ui.Text(running, 12, Pal.TextDim));
@@ -54,7 +54,7 @@ public partial class MainWindow
                 var line = Row(8);
                 line.Children.Add(Ui.Dot(n.State == "ok" ? Pal.Green : n.State == "fail" ? Pal.Red : Pal.TextFaint));
                 line.Children.Add(Ui.Text(n.Name, 13));
-                line.Children.Add(Ui.Text(n.State switch { "ok" => n.Ms >= 0 ? n.Ms + " мс" : "доступен", "fail" => "нет связи", "checking" => "…", _ => "не проверено" }, 12, Pal.TextDim));
+                line.Children.Add(Ui.Text(n.State switch { "ok" => n.Ms >= 0 ? n.Ms + Language.Text(" мс", " ms") : Language.Text("доступен", "online"), "fail" => Language.Text("нет связи", "offline"), "checking" => "…", _ => Language.Text("не проверено", "unchecked") }, 12, Pal.TextDim));
                 content.Children.Add(line);
             }
         overlay.Opacity=Math.Clamp(C.OverlayOpacity,20,100)/100d;
@@ -105,7 +105,7 @@ public partial class MainWindow
     void SaySummary()
     {
         var n = C.Items.Count(i => e.IsRunning(i));
-        status.Text = $"Работает {n} из {C.Items.Count}" + (e.ZapretPausedForVpn ? " · zapret на паузе из-за VPN" : "");
+        status.Text = Language.Text($"Работает {n} из {C.Items.Count}", $"{n} of {C.Items.Count} running") + (e.ZapretPausedForVpn ? Language.Text(" · zapret на паузе из-за VPN", " · zapret paused while VPN is active") : "");
         ToolTip.SetTip(status, status.Text);
     }
 
@@ -118,25 +118,25 @@ public partial class MainWindow
             Margin = new Thickness(24, 4, 24, 10)
         };
         var controls = Row(6);
-        profile = Ui.Btn("Профиль");
+        profile = Ui.Btn(Language.Text("Профиль", "Profile"));
         profile.MaxWidth = 148;
-        view = IconButton("▦", "Вид списка и оформление");
-        grouping = Ui.Btn("Разделы");
-        var find = IconButton("⌕", "Найти программу · Ctrl+F");
+        view = IconButton("▦", Language.Text("Вид списка и оформление", "Layout and appearance"));
+        grouping = Ui.Btn(Language.Text("Разделы", "Sections"));
+        var find = IconButton("⌕", Language.Text("Найти программу · Ctrl+F", "Find an app · Ctrl+F"));
         find.Click += (_, _) => Find();
         controls.Children.Add(profile); controls.Children.Add(view); controls.Children.Add(grouping); controls.Children.Add(find);
         Put(toolbar, controls, 0);
         links = Row(4);
-        var refresh = IconButton("↻", "Проверить связь");
+        var refresh = IconButton("↻", Language.Text("Проверить связь", "Check connectivity"));
         refresh.Click += async (_, _) => await e.CheckNet();
         links.Children.Add(refresh); links.Children.Add(netRow);
         links.HorizontalAlignment = HorizontalAlignment.Right;
         Put(toolbar, links, 1);
-        search = new TextBox { Watermark = "Найти программу · Esc — закрыть", IsVisible = false, Margin = new Thickness(0, 6, 0, 0) };
+        search = new TextBox { Watermark = Language.Text("Найти программу · Esc — закрыть", "Find an app · Esc to close"), IsVisible = false, Margin = new Thickness(0, 6, 0, 0) };
         search.TextChanged += (_, _) => { scroll.Offset = default; Rebuild(); };
         toolbar.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         var filter = new Grid { ColumnDefinitions = new("*,Auto"), IsVisible = false };
-        var only = new CheckBox { Content = "Только запущенные", IsChecked = runningOnly, Margin = new Thickness(12, 6, 0, 0) };
+        var only = new CheckBox { Content = Language.Text("Только запущенные", "Running only"), IsChecked = runningOnly, Margin = new Thickness(12, 6, 0, 0) };
         only.IsCheckedChanged += (_, _) => { runningOnly = only.IsChecked == true; Rebuild(); };
         search.PropertyChanged += (_, a) =>
         {
@@ -184,11 +184,11 @@ public partial class MainWindow
 
     async Task NameDialog(bool forProfile)
     {
-        var label = forProfile ? "Новый профиль из текущего" : "Новый раздел";
-        var field = new TextBox { Watermark = "Название", MaxLength = 32 };
+        var label = forProfile ? Language.Text("Новый профиль из текущего", "Copy current profile") : Language.Text("Новый раздел", "New section");
+        var field = new TextBox { Watermark = Language.Text("Название", "Name"), MaxLength = 32 };
         var stack = new StackPanel { Spacing = 12 };
         var window = Ui.Dialog(label, stack, 400);
-        var ok = Ui.Btn("Создать", Kind.Primary);
+        var ok = Ui.Btn(Language.Text("Создать", "Create"), Kind.Primary);
         var error = Ui.Text("", 13, Pal.Red);
         stack.Children.Add(Ui.Text(label, 17, weight: FontWeight.SemiBold)); stack.Children.Add(field);
         stack.Children.Add(error); stack.Children.Add(ok);
@@ -196,7 +196,7 @@ public partial class MainWindow
         {
             string name = field.Text?.Trim() ?? "";
             if (name.Length == 0 || (forProfile ? C.Profiles.ContainsKey(name) || C.Profile == name : C.Sections.Contains(name)))
-            { error.Text = "Введите уникальное название."; return; }
+            { error.Text = Language.Text("Введите уникальное название.", "Enter a unique name."); return; }
             if (forProfile) C.ChooseProfile(name);
             else { C.Sections.Add(name); C.Grouping = "custom"; }
             SaveLayout(); window.Close();
@@ -208,17 +208,17 @@ public partial class MainWindow
     void RefreshMenus()
     {
         links.IsVisible = C.ShowConnection;
-        profile.Content = Ui.Text("Профиль: " + C.Profile, 13, weight: FontWeight.SemiBold);
+        profile.Content = Ui.Text(Language.Text("Профиль: ", "Profile: ") + Language.Label(C.Profile), 13, weight: FontWeight.SemiBold);
         if (profile.Flyout?.IsOpen != true)
         {
             var pm = new MenuFlyout();
             foreach (string name in C.Profiles.Keys.Append(C.Profile).Distinct())
-                Option(pm, name, () => { C.ChooseProfile(name); SaveLayout(); }, name == C.Profile);
-            Option(pm, "Новый профиль из текущего", () => _ = NameDialog(true));
-            if (C.Profile != "Все") Option(pm, "Удалить текущий профиль", async () =>
+                Option(pm, Language.Label(name), () => { C.ChooseProfile(name); SaveLayout(); }, name == C.Profile);
+            Option(pm, Language.Text("Новый профиль из текущего", "Copy current profile"), () => _ = NameDialog(true));
+            if (C.Profile != "Все") Option(pm, Language.Text("Удалить текущий профиль", "Delete current profile"), async () =>
             {
                 string old = C.Profile;
-                if (await Ui.Ask(this, "Удалить профиль «" + old + "»?", "Программы останутся в списке.", "Удалить"))
+                if (await Ui.Ask(this, Language.Text("Удалить профиль «", "Delete profile «") + old + "»?", Language.Text("Программы останутся в списке.", "Apps will stay in the list."), Language.Text("Удалить", "Delete")))
                 { C.ChooseProfile("Все"); C.Profiles.Remove(old); SaveLayout(); }
             });
             profile.Flyout = pm;
@@ -226,27 +226,27 @@ public partial class MainWindow
         if (view.Flyout?.IsOpen != true)
         {
             var vm = new MenuFlyout();
-            foreach (var (id, title) in new[] { ("compact", "Компактный список"), ("list", "Обычный список"), ("tiles", "Плитки") })
+            foreach (var (id, title) in new[] { ("compact", Language.Text("Компактный список", "Compact list")), ("list", Language.Text("Обычный список", "Standard list")), ("tiles", Language.Text("Плитки", "Tiles")) })
                 Option(vm, title, () => { C.View = id; scroll.Offset = default; SaveLayout(); }, C.View == id);
-            Option(vm, "Строка связи", () => { C.ShowConnection = !C.ShowConnection; SaveLayout(); }, C.ShowConnection);
-            Option(vm, "Оформление", async () => { await Dialogs.Settings(this, e); ApplyLook(); });
+            Option(vm, Language.Text("Строка связи", "Connection status"), () => { C.ShowConnection = !C.ShowConnection; SaveLayout(); }, C.ShowConnection);
+            Option(vm, Language.Text("Оформление", "Appearance"), async () => { await Dialogs.Settings(this, e); ApplyLook(); });
             view.Flyout = vm;
         }
         if (grouping.Flyout?.IsOpen != true)
         {
             var gm = new MenuFlyout();
-            foreach (var (id, title) in new[] { ("auto", "По типу"), ("custom", "Свои разделы"), ("none", "Без разделов") })
+            foreach (var (id, title) in new[] { ("auto", Language.Text("По типу", "By type")), ("custom", Language.Text("Свои разделы", "Custom sections")), ("none", Language.Text("Без разделов", "No sections")) })
                 Option(gm, title, () => { C.Grouping = id; SaveLayout(); }, C.Grouping == id);
-            Option(gm, "Создать раздел", () => _ = NameDialog(false));
+            Option(gm, Language.Text("Создать раздел", "Create section"), () => _ = NameDialog(false));
             grouping.Flyout = gm;
         }
     }
 
     string Details(Item i) => string.Join("\n", new[]{i.Command,i.Message,
-        i.Kind=="zapret"?"Стратегия: "+Zapret.Pretty(C.Zapret.Strategy):null,
-        i.Kind=="happ"?"Подключение в окне Happ":null,
-        i.Kind=="warp" && i.AutoConnect?"Автоподключение включено":null,
-        "Задержка запуска: "+i.Delay+" с"}.Where(s => !string.IsNullOrEmpty(s)));
+        i.Kind=="zapret"?Language.Text("Стратегия: ", "Strategy: ")+Zapret.Pretty(C.Zapret.Strategy):null,
+        i.Kind=="happ"?Language.Text("Подключение в окне Happ", "Connect in Happ"):null,
+        i.Kind=="warp" && i.AutoConnect?Language.Text("Автоподключение включено", "Auto-connect enabled"):null,
+        Language.Text("Задержка запуска: ", "Launch delay: ")+i.Delay+Language.Text(" с", " s")}.Where(s => !string.IsNullOrEmpty(s)));
 
     void DrawGroups()
     {
@@ -275,17 +275,17 @@ public partial class MainWindow
                 }
             }
         }
-        if (cards.Children.Count == 0) cards.Children.Add(Ui.Text("Ничего не найдено. Нажмите Esc, чтобы вернуться к списку.", 14, Pal.TextDim));
+        if (cards.Children.Count == 0) cards.Children.Add(Ui.Text(Language.Text("Ничего не найдено. Нажмите Esc, чтобы вернуться к списку.", "No matches. Press Esc to return to the list."), 14, Pal.TextDim));
     }
 
     Border GroupHeader(string group, List<Item> items, bool folded, bool filtered)
     {
         var grid = new Grid { ColumnDefinitions = new("36,*,62,40") };
-        var fold = IconButton(folded ? "›" : "⌄", folded ? "Развернуть" : "Свернуть");
+        var fold = IconButton(folded ? "›" : "⌄", folded ? Language.Text("Развернуть", "Expand") : Language.Text("Свернуть", "Collapse"));
         fold.IsEnabled = !filtered;
         fold.Click += (_, _) => { if (!C.Folded.Remove(group)) C.Folded.Add(group); SaveLayout(); };
         Put(grid, fold, 0);
-        var title = Ui.Text(group + "    " + items.Count(i => i.Enabled) + "/" + items.Count, 14, Pal.Text, FontWeight.SemiBold);
+        var title = Ui.Text(Language.Label(group) + "    " + items.Count(i => i.Enabled) + "/" + items.Count, 14, Pal.Text, FontWeight.SemiBold);
         var groupTitle = Row(9);
         var symbol = C.SectionIcons.GetValueOrDefault(group) ?? group;
         var stroke = C.SectionColors.GetValueOrDefault(group) switch
@@ -305,25 +305,25 @@ public partial class MainWindow
         groupTitle.Children.Add(new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(icon), Stroke = stroke, StrokeThickness = 1.5, Width = 20, Height = 20, VerticalAlignment = VerticalAlignment.Center });
         groupTitle.Children.Add(title);
         Put(grid, groupTitle, 1); DragHandle(title, null, group);
-        var play = IconButton("▷", "Запустить включённые программы раздела, включая скрытые поиском");
+        var play = IconButton("▷", Language.Text("Запустить включённые программы раздела, включая скрытые поиском", "Launch enabled apps in this section, including those hidden by search"));
         play.Background = Ui.Mix(Pal.Surface, Pal.Accent, .12);
         play.HorizontalAlignment = HorizontalAlignment.Center;
         play.IsEnabled = C.Queue(group).Count > 0 && !runningAll;
         play.Click += async (_, _) => await RunAll(group);
         Put(grid, play, 2);
-        var more = IconButton("⋯", "Настроить раздел");
+        var more = IconButton("⋯", Language.Text("Настроить раздел", "Edit section"));
         more.HorizontalAlignment = HorizontalAlignment.Center;
         var menu = new MenuFlyout();
-        var colors = new MenuItem { Header = "Цвет значка" };
+        var colors = new MenuItem { Header = Language.Text("Цвет значка", "Icon color") };
         foreach (string value in new[] { "По умолчанию", "Синий", "Зелёный", "Янтарный", "Красный" })
         {
-            var pick = new MenuItem { Header = value };
+            var pick = new MenuItem { Header = Language.Label(value) };
             pick.Click += (_, _) => { C.SectionColors[group] = value; SaveLayout(); };
             colors.Items.Add(pick);
         }
         menu.Items.Add(colors);
-        var icons = new MenuItem { Header = "Значок" };
-        foreach (var (key, label) in new[] { ("Программы", "Окно"), ("VPN", "Глобус"), ("Обход блокировок", "Щит") })
+        var icons = new MenuItem { Header = Language.Text("Значок", "Icon") };
+        foreach (var (key, label) in new[] { ("Программы", Language.Text("Окно", "Window")), ("VPN", Language.Text("Глобус", "Globe")), ("Обход блокировок", Language.Text("Щит", "Shield")) })
         {
             var pick = new MenuItem { Header = label };
             pick.Click += (_, _) => { C.SectionIcons[group] = key; SaveLayout(); };
@@ -332,13 +332,13 @@ public partial class MainWindow
         menu.Items.Add(icons);
         int idx = C.Sections.IndexOf(group);
         void Shift(int d) { C.Sections.Remove(group); C.Sections.Insert(idx + d, group); SaveLayout(); }
-        if (idx > 0) Option(menu, "Выше", () => Shift(-1));
-        if (idx < C.Sections.Count - 1) Option(menu, "Ниже", () => Shift(1));
-        Option(menu, "Создать раздел", () => _ = NameDialog(false));
+        if (idx > 0) Option(menu, Language.Text("Выше", "Move up"), () => Shift(-1));
+        if (idx < C.Sections.Count - 1) Option(menu, Language.Text("Ниже", "Move down"), () => Shift(1));
+        Option(menu, Language.Text("Создать раздел", "Create section"), () => _ = NameDialog(false));
         if (group is not ("Программы" or "VPN" or "Обход блокировок"))
-            Option(menu, "Удалить раздел", async () =>
+            Option(menu, Language.Text("Удалить раздел", "Delete section"), async () =>
             {
-                if (!await Ui.Ask(this, "Удалить раздел «" + group + "»?", "Карточки вернутся в разделы по типу.", "Удалить")) return;
+                if (!await Ui.Ask(this, Language.Text("Удалить раздел «", "Delete section «") + group + "»?", Language.Text("Карточки вернутся в разделы по типу.", "Apps will return to sections based on their type."), Language.Text("Удалить", "Delete"))) return;
                 foreach (var i in C.Items.Where(i => i.Section == group)) i.Section = "";
                 C.Sections.Remove(group); C.Folded.Remove(group); C.SectionColors.Remove(group); C.SectionIcons.Remove(group); SaveLayout();
             });

@@ -24,7 +24,7 @@ public partial class MainWindow : Window
     public MainWindow(Engine engine)
     {
         e = engine;
-        Title = "Старт-пак";
+        Title = Language.Text("Старт-пак", "StartPack");
         Width = 1040; Height = 820; MinWidth = 700; MinHeight = 520;
         Background = Pal.Bg;
         try { Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://startpack/assets/app-256.png"))); } catch { }
@@ -66,14 +66,14 @@ public partial class MainWindow : Window
         header.Children.Add(logo);
         var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 4 };
         var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        titleRow.Children.Add(Ui.Text("Старт-пак", 24, weight: FontWeight.SemiBold));
+        titleRow.Children.Add(Ui.Text(Language.Text("Старт-пак", "StartPack"), 24, weight: FontWeight.SemiBold));
         titleRow.Children.Add(new Border
         {
             Background = Pal.SurfaceAlt,
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(8, 2),
             VerticalAlignment = VerticalAlignment.Center,
-            Child = Ui.Text("Linux · бета", 12, Pal.TextDim)
+            Child = Ui.Text(Language.Text("Linux · бета", "Linux · beta"), 12, Pal.TextDim)
         });
         titles.Children.Add(titleRow);
         status = Ui.Text("", 13, Pal.TextDim);
@@ -89,29 +89,29 @@ public partial class MainWindow : Window
         header.Children.Add(titles);
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-        btnUpdate = Ui.Btn("Обновить", Kind.Secondary, "↓", 14.5);
+        btnUpdate = Ui.Btn(Language.Text("Обновить", "Update"), Kind.Secondary, "↓", 14.5);
         btnUpdate.IsVisible = false;
         btnUpdate.Click += async (_, _) => await DoUpdate();
-        btnRunAll = Ui.Btn("Запустить всё", Kind.Primary, "▶", 15);
+        btnRunAll = Ui.Btn(Language.Text("Запустить всё", "Launch all"), Kind.Primary, "▶", 15);
         btnRunAll.IsEnabled = !runningAll;
         btnRunAll.Padding = new Thickness(20, 11);
         btnRunAll.Click += async (_, _) => await RunAll();
-        var help = IconButton("⋯", "Возможности, обновления и справка");
+        var help = IconButton("⋯", Language.Text("Возможности, обновления и справка", "Features, updates and help"));
         help.Padding = new Thickness(16, 11);
         var more = new MenuFlyout();
-        Option(more, "Возможности", async () => await Dialogs.Help(this));
-        Option(more, "Что нового в " + App.Version, async () => await News());
-        Option(more, "Проверить обновления", async () =>
+        Option(more, Language.Text("Возможности", "Features"), async () => await Dialogs.Help(this));
+        Option(more, Language.Text("Что нового в ", "What’s new in ") + App.Version, async () => await News());
+        Option(more, Language.Text("Проверить обновления", "Check for updates"), async () =>
         {
             await e.CheckUpdate();
             if (e.Update != null) await DoUpdate();
-            else Say("Новых выпусков не найдено. Подробности — в журнале.");
+            else Say(Language.Text("Новых выпусков не найдено. Подробности — в журнале.", "No new releases found. See the log for details."));
         });
-        Option(more, "Открыть журнал", () => Sys.Open(Log.FilePath));
+        Option(more, Language.Text("Открыть журнал", "Open log"), () => Sys.Open(Log.FilePath));
         help.Flyout = more;
         var settings = Ui.Btn("", Kind.Ghost, "⚙", 18);
         settings.Padding = new Thickness(10, 8);
-        ToolTip.SetTip(settings, "Настройки");
+        ToolTip.SetTip(settings, Language.Text("Настройки", "Settings"));
         settings.Click += async (_, _) => { await Dialogs.Settings(this, e); ApplyLook(); };
         actions.Children.Add(btnUpdate);
         actions.Children.Add(btnRunAll);
@@ -127,14 +127,14 @@ public partial class MainWindow : Window
 
         // ---------- низ
         var footer = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(24, 12, 24, 18) };
-        var add = Ui.Btn("Добавить", Kind.Secondary, "+", 14.5);
+        var add = Ui.Btn(Language.Text("Добавить", "Add"), Kind.Secondary, "+", 14.5);
         add.Padding = new Thickness(16, 10);
         add.Click += async (_, _) => { await Dialogs.Add(this, e); Rebuild(); };
         var left = Row(8);
         left.Children.Add(add);
-        var star = Ui.Btn("Звезда на GitHub", Kind.Secondary, "☆");
+        var star = Ui.Btn(Language.Text("Звезда на GitHub", "Star on GitHub"), Kind.Secondary, "☆");
         star.Click += (_, _) => Sys.Open("https://github.com/" + Engine.ProjectRepo);
-        ToolTip.SetTip(star, "Поддержать Старт-пак звездой на GitHub");
+        ToolTip.SetTip(star, Language.Text("Поддержать Старт-пак звездой на GitHub", "Support StartPack with a star on GitHub"));
         left.Children.Add(star);
         footer.Children.Add(left);
         count = Ui.Text("", 12.5, Pal.TextDim);
@@ -144,21 +144,21 @@ public partial class MainWindow : Window
         var switches = Row(10);
         var overlayToggle = new ToggleSwitch { IsChecked = C.Overlay, OnContent = "", OffContent = "", MinWidth = 0, Width = 40 };
         overlayToggle.IsCheckedChanged += (_, _) => { C.Overlay = overlayToggle.IsChecked == true; e.Save(); UpdateOverlay(); };
-        switches.Children.Add(overlayToggle); switches.Children.Add(Ui.Text("Оверлей", 14));
-        ToolTip.SetTip(overlayToggle, "Состояние программ и связи поверх окон");
+        switches.Children.Add(overlayToggle); switches.Children.Add(Ui.Text(Language.Text("Оверлей", "Overlay"), 14));
+        ToolTip.SetTip(overlayToggle, Language.Text("Состояние программ и связи поверх окон", "Keep app and network status above other windows"));
         overlayControl = overlayToggle;
         overlayToggle.Name = "OverlaySwitch";
         var autoRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         autoToggle = new ToggleSwitch { Width = 40, IsChecked = Sys.AutostartEnabled, OnContent = "", OffContent = "", MinWidth = 0, VerticalAlignment = VerticalAlignment.Center };
         autoToggle.IsCheckedChanged += (_, _) =>
         {
-            try { Sys.SetAutostart(autoToggle.IsChecked == true); } catch (Exception ex) { Say("Не получилось: " + ex.Message); }
+            try { Sys.SetAutostart(autoToggle.IsChecked == true); } catch (Exception ex) { Say(Language.Text("Не получилось: ", "Failed: ") + ex.Message); }
             if (autoToggle.IsChecked != Sys.AutostartEnabled) { autoToggle.IsChecked = Sys.AutostartEnabled; return; }
-            Say(Sys.AutostartEnabled ? "Готово: после входа в систему всё из «Запустить всё» запустится само." : "Запуск с системой выключен.");
+            Say(Sys.AutostartEnabled ? Language.Text("Готово: после входа в систему всё из «Запустить всё» запустится само.", "Enabled apps will now start at login.") : Language.Text("Запуск с системой выключен.", "Start at login disabled."));
         };
         autoRow.Children.Add(autoToggle);
-        autoRow.Children.Add(Ui.Text("Запуск с системой", 14));
-        ToolTip.SetTip(autoRow, "После входа в систему Старт-пак сам запустит всё из «Запустить всё»");
+        autoRow.Children.Add(Ui.Text(Language.Text("Запуск с системой", "Start at login"), 14));
+        ToolTip.SetTip(autoRow, Language.Text("После входа в систему Старт-пак сам запустит всё из «Запустить всё»", "Automatically launch enabled apps at login"));
         switches.Children.Add(autoRow);
         Put(footer, switches, 2);
 
@@ -181,10 +181,10 @@ public partial class MainWindow : Window
         ToolTip.SetTip(status, s);
     }
 
-    Task News() => Ui.Info(this, "Что нового в " + App.Version,
-        "Тема теперь следует системным настройкам. Вид списка, плитки и цвета можно настроить под себя.\n\n" +
-        "Профили запоминают выбранные программы. Перетаскивайте карточки между своими разделами, ищите программы по Ctrl+F и включайте оверлей.\n\n" +
-        "В AppImage добавлена поддержка AppImageUpdate.");
+    Task News() => Ui.Info(this, Language.Text("Что нового в ", "What’s new in ") + App.Version,
+        Language.Text("Старт-пак учитывает язык системы. В настройках можно выбрать русский или английский.\n\n", "StartPack now follows your system language. Choose English or Russian in Settings.\n\n") +
+        Language.Text("Профили запоминают выбранные программы. Перетаскивайте карточки между своими разделами, ищите программы по Ctrl+F и включайте оверлей.\n\n", "Use profiles to save app selections. Drag cards between custom sections, press Ctrl+F to search and turn on the overlay.\n\n") +
+        Language.Text("В AppImage добавлена поддержка AppImageUpdate.", "AppImageUpdate is supported."));
 
     async Task Startup()
     {
@@ -196,7 +196,7 @@ public partial class MainWindow : Window
         else if (Store.FirstRun)
         {
             var missing = e.Cfg.Items.Where(i => !Catalog.Exists(i)).Select(i => i.Name).ToList();
-            if (missing.Count > 0) Say("Не установлены: " + string.Join(", ", missing) + " — кнопка «Установить» на карточке.");
+            if (missing.Count > 0) Say(Language.Text("Не установлены: ", "Missing apps: ") + string.Join(", ", missing) + Language.Text(" — кнопка «Установить» на карточке.", " — select Install on the card."));
         }
         if (e.Cfg.NetCheck) _ = e.CheckNet();
         if (e.Cfg.CheckUpdates)
@@ -226,9 +226,9 @@ public partial class MainWindow : Window
     async Task WarnConflict()
     {
         string v = string.Join(", ", e.Cfg.Items.Where(x => x.IsVpn && Vpn.Connected(x, e.Procs)).Select(x => x.Name));
-        if (await Ui.Ask(this, "zapret и VPN включены вместе",
-            "Подключён " + v + ", и работает zapret. Вместе они ломают Discord и YouTube: Discord может падать или бесконечно переподключаться.\n\nОстановить zapret, пока подключён VPN? Когда VPN отключится, zapret запустится снова.",
-            "Остановить zapret", "Оставить как есть"))
+        if (await Ui.Ask(this, Language.Text("zapret и VPN включены вместе", "Both zapret and VPN are active"),
+            Language.Text("Подключён ", "Connected to ") + v + Language.Text(", и работает zapret. Вместе они ломают Discord и YouTube: Discord может падать или бесконечно переподключаться.\n\nОстановить zapret, пока подключён VPN? Когда VPN отключится, zapret запустится снова.", " while zapret is running. This can cause Discord to crash or reconnect repeatedly and disrupt YouTube.\n\nPause zapret until the VPN disconnects?"),
+            Language.Text("Остановить zapret", "Stop zapret"), Language.Text("Оставить как есть", "Keep both")))
             await e.StopZapretForVpn();
     }
 
@@ -255,24 +255,26 @@ public partial class MainWindow : Window
     async Task ConfirmUpdate()
     {
         string v = e.Update.Tag.Replace("linux-v", "");
-        var lines = (e.Update.Notes ?? "").Split('\n').TakeWhile(l => !l.StartsWith("## Как установить"))
+        var sections = (e.Update.Notes ?? "").Split("### English", 2);
+        var notes = sections.Length == 2 ? Language.Text(sections[0], sections[1]) : sections[0];
+        var lines = notes.Split('\n').TakeWhile(l => !l.StartsWith("## Как установить"))
             .Where(l => l.StartsWith("- ")).Select(l => "• " + l[2..].Trim()).Take(4);
         var news = string.Join("\n", lines);
         if (news.Length > 360) news = news[..357] + "…";
         if (news.Length > 0) news += "\n\n";
         if (!Engine.IsAppImage)
         {
-            if (await Ui.Ask(this, "Вышла версия " + v, news + "Скачайте новый DEB или RPM на странице выпуска. Ваши настройки сохранятся.", "Открыть выпуск", "Позже"))
+            if (await Ui.Ask(this, Language.Text("Вышла версия ", "New version ") + v, news + Language.Text("Скачайте новый DEB или RPM на странице выпуска. Ваши настройки сохранятся.", "Download the new DEB or RPM package from the release page. Your settings will be preserved."), Language.Text("Открыть выпуск", "Open release"), Language.Text("Позже", "Later")))
                 Sys.Open(e.Update.Page);
             return;
         }
-        if (!await Ui.Ask(this, "Обновить Старт-пак до " + v + "?", news + "Новая версия скачается с GitHub, проверится по контрольной сумме и откроется. Список программ и настройки сохранятся.", "Обновить сейчас", "Позже")) return;
+        if (!await Ui.Ask(this, Language.Text("Обновить Старт-пак до ", "Update StartPack to ") + v + "?", news + Language.Text("Новая версия скачается с GitHub, проверится по контрольной сумме и откроется. Список программ и настройки сохранятся.", "StartPack will download the release from GitHub, verify its checksum and open it. Your apps and settings will be preserved."), Language.Text("Обновить сейчас", "Update now"), Language.Text("Позже", "Later"))) return;
         try
         {
             string r = await e.ApplyUpdate(s => Say(s));
             if (r == null) Close(); else if (r != "page") Say(r);
         }
-        catch (Exception ex) { await Ui.Info(this, "Не получилось обновить", ex.Message); }
+        catch (Exception ex) { await Ui.Info(this, Language.Text("Не получилось обновить", "Update failed"), ex.Message); }
     }
 
     // ---------------------------------------------------------------- перерисовка
@@ -290,7 +292,7 @@ public partial class MainWindow : Window
         RefreshMenus();
         UpdateOverlay();
         int on = e.Cfg.Items.Count(i => i.Enabled);
-        count.Text = e.Cfg.Items.Count + " в списке · " + on + " в «Запустить всё»";
+        count.Text = e.Cfg.Items.Count + Language.Text(" в списке · ", " apps · ") + on + Language.Text(" в «Запустить всё»", " enabled");
 
         netRow.Children.Clear();
         foreach (NetTarget t in e.Net)
@@ -298,8 +300,8 @@ public partial class MainWindow : Window
             IBrush c = t.State == "ok" ? Pal.Green : t.State == "fail" ? Pal.Red : t.State == "checking" ? Pal.Blue : Pal.TextFaint;
             string label = t.State switch
             {
-                "ok" => t.Ms >= 0 ? t.Ms + " мс" : "работает",
-                "fail" => "нет связи",
+                "ok" => t.Ms >= 0 ? t.Ms + Language.Text(" мс", " ms") : Language.Text("работает", "running"),
+                "fail" => Language.Text("нет связи", "offline"),
                 "checking" => "…",
                 _ => ""
             };
@@ -317,11 +319,11 @@ public partial class MainWindow : Window
                 MinWidth = 0,
                 Child = row
             };
-            ToolTip.SetTip(pill, t.State == "fail" ? t.Name + ": " + t.Error : t.Name == "Telegram" ? "Telegram через TG WS Proxy" : t.Name);
+            ToolTip.SetTip(pill, t.State == "fail" ? t.Name + ": " + t.Error : t.Name == "Telegram" ? Language.Text("Telegram через TG WS Proxy", "Telegram via TG WS Proxy") : t.Name);
             pill.PointerPressed += async (_, args) =>
             {
                 if (!args.GetCurrentPoint(pill).Properties.IsLeftButtonPressed || e.NetChecking) return;
-                if (t.State != "fail" || await Ui.Ask(this, t.Name + " · нет связи", t.Error ?? "Сервис не ответил.", "Проверить ещё раз", "Закрыть"))
+                if (t.State != "fail" || await Ui.Ask(this, t.Name + Language.Text(" · нет связи", " · offline"), t.Error ?? Language.Text("Сервис не ответил.", "No response."), Language.Text("Проверить ещё раз", "Retry"), Language.Text("Закрыть", "Close")))
                     await e.CheckNet();
             };
             netRow.Children.Add(pill);
@@ -331,8 +333,8 @@ public partial class MainWindow : Window
         if (e.Cfg.Items.Count == 0)
         {
             var empty = new StackPanel { Spacing = 14, Margin = new Thickness(0, 80, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
-            empty.Children.Add(Ui.Text("Список пуст.", 15, Pal.TextDim));
-            var std = Ui.Btn("Стандартный набор", Kind.Primary, "★");
+            empty.Children.Add(Ui.Text(Language.Text("Список пуст.", "No apps yet."), 15, Pal.TextDim));
+            var std = Ui.Btn(Language.Text("Стандартный набор", "Standard set"), Kind.Primary, "★");
             std.HorizontalAlignment = HorizontalAlignment.Center;
             std.Click += (_, _) => { Dialogs.AddStandard(e); Rebuild(); };
             empty.Children.Add(std);
@@ -351,25 +353,25 @@ public partial class MainWindow : Window
         // состояние
         IBrush dot; string st;
         if (it.Busy && it.Message != null) { dot = Pal.Blue; st = it.Message; }
-        else if (!exists) { dot = Pal.TextFaint; st = "не установлена"; }
+        else if (!exists) { dot = Pal.TextFaint; st = Language.Text("не установлена", "not installed"); }
         else if (it.Message != null && it.MessageIsError) { dot = Pal.Red; st = it.Message; }
-        else if (it.IsVpn) { dot = conn ? Pal.Green : run ? Pal.Amber : Pal.TextFaint; st = conn ? "подключено" : run ? "открыт, не подключён" : it.Message ?? "не запущен"; }
-        else if (run) { dot = Pal.Green; st = it.Kind == "zapret" ? "работает" : "работает"; }
-        else { dot = Pal.TextFaint; st = it.Message ?? (it.Kind == "zapret" ? "не запущен" : "не запущена"); }
+        else if (it.IsVpn) { dot = conn ? Pal.Green : run ? Pal.Amber : Pal.TextFaint; st = conn ? Language.Text("подключено", "connected") : run ? Language.Text("открыт, не подключён", "open, offline") : it.Message ?? Language.Text("не запущен", "stopped"); }
+        else if (run) { dot = Pal.Green; st = it.Kind == "zapret" ? Language.Text("работает", "running") : Language.Text("работает", "running"); }
+        else { dot = Pal.TextFaint; st = it.Message ?? (it.Kind == "zapret" ? Language.Text("не запущен", "stopped") : Language.Text("не запущена", "stopped")); }
 
         string custom=run?C.ActiveColor:C.IdleColor;
         bool colored=Pal.Custom(custom) && !it.Busy && dot!=Pal.Red && dot!=Pal.Amber;
         var cardFill=colored?Ui.Mix(Pal.Surface,Pal.Brush(custom),.09):run?Ui.Mix(Pal.Surface,Pal.Green,.065):Pal.Surface;
         if(colored)dot=Pal.Readable(Pal.Brush(custom),cardFill);
         var detail = new List<string>();
-        if (it.Kind == "zapret" && exists) detail.Add("стратегия " + Zapret.Pretty(e.Cfg.Zapret.Strategy));
-        if (it.IsVpn) detail.Add(it.AutoConnect && it.Kind == "warp" ? "автоподключение" : it.Kind == "happ" ? "подключение — в окне Happ" : "без автоподключения");
+        if (it.Kind == "zapret" && exists) detail.Add(Language.Text("стратегия ", "strategy ") + Zapret.Pretty(e.Cfg.Zapret.Strategy));
+        if (it.IsVpn) detail.Add(it.AutoConnect && it.Kind == "warp" ? Language.Text("автоподключение", "auto-connect") : it.Kind == "happ" ? Language.Text("подключение — в окне Happ", "connect in Happ") : Language.Text("без автоподключения", "auto-connect off"));
         if (it.Command.StartsWith("flatpak:")) detail.Add("Flatpak");
 
         bool tiles = e.Cfg.View == "tiles", compact = e.Cfg.View == "compact";
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions(tiles ? "44,*,40" : narrow ? "46,*,0,Auto,132,62,40" : "46,*,132,172,132,62,40") };
         var toggle = new ToggleSwitch { IsChecked = it.Enabled, OnContent = "", OffContent = "", MinWidth = 0, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
-        ToolTip.SetTip(toggle, it.Enabled ? "Участвует в «Запустить всё» — нажмите, чтобы исключить" : "Не участвует в «Запустить всё» — нажмите, чтобы включить");
+        ToolTip.SetTip(toggle, it.Enabled ? Language.Text("Участвует в «Запустить всё» — нажмите, чтобы исключить", "Included in Launch all — click to exclude") : Language.Text("Не участвует в «Запустить всё» — нажмите, чтобы включить", "Excluded from Launch all — click to include"));
         toggle.IsCheckedChanged += (_, _) => { it.Enabled = toggle.IsChecked == true; SaveLayout(); };
         toggle.Margin = new Thickness(0); toggle.Width = 40;
         toggle.HorizontalAlignment = HorizontalAlignment.Center;
@@ -410,7 +412,7 @@ public partial class MainWindow : Window
         }
         if (it.Kind is "zapret" or "tgws")
         {
-            var link = IconButton("☆", "Открыть проект на GitHub. Нажмите Star, чтобы поддержать авторов.");
+            var link = IconButton("☆", Language.Text("Открыть проект на GitHub. Нажмите Star, чтобы поддержать авторов.", "Open the GitHub project. Give it a star to support the authors."));
             link.Click += (_, _) => Sys.Open(it.Kind == "tgws" ? "https://github.com/Flowseal/tg-ws-proxy" : Catalog.Get(it.Kind).Page);
             chips.Children.Add(link);
         }
@@ -419,13 +421,13 @@ public partial class MainWindow : Window
         DragHandle(tile, it, null);
         if (!exists && !it.Busy && Catalog.Get(it.Kind) != null)
         {
-            var inst = Ui.Btn("Установить");
+            var inst = Ui.Btn(Language.Text("Установить", "Install"));
             inst.Click += async (_, _) => await Install(it);
             inst.Width = 132; buttons.Children.Add(inst);
         }
         if (it.Kind == "zapret" && exists && !it.Busy)
         {
-            var strat = Ui.Btn("Стратегия");
+            var strat = Ui.Btn(Language.Text("Стратегия", "Strategy"));
             ToolTip.SetTip(strat, Zapret.Pretty(e.Cfg.Zapret.Strategy));
             var menu = new MenuFlyout();
             foreach (string bat in Zapret.Strategies())
@@ -440,7 +442,7 @@ public partial class MainWindow : Window
         }
         if (it.Kind == "warp" && run && !it.Busy)
         {
-            var c = Ui.Btn(conn ? "Отключить" : "Подключить");
+            var c = Ui.Btn(conn ? Language.Text("Отключить", "Disconnect") : Language.Text("Подключить", "Connect"));
             c.Click += async (_, _) => { if (conn) await e.Disconnect(it); else await e.Connect(it); };
             chips.Children.Add(c);
         }
@@ -449,12 +451,12 @@ public partial class MainWindow : Window
         if (exists)
         {
             Button act = run
-                ? Ui.Btn(it.Kind is "zapret" or "tgws" ? "Остановить" : "Закрыть", Kind.Stop, "stop")
-                : Ui.Btn("Запустить", Kind.Start, "▶");
+                ? Ui.Btn(it.Kind is "zapret" or "tgws" ? Language.Text("Остановить", "Stop") : Language.Text("Закрыть", "Close"), Kind.Stop, "stop")
+                : Ui.Btn(Language.Text("Запустить", "Launch"), Kind.Start, "▶");
             act.MinWidth = 132;
             act.IsEnabled = !it.Busy;
             act.Click += async (_, _) => { if (run) await e.StopOne(it); else await e.RunOne(it, false); };
-            ToolTip.SetTip(act, run ? (it.IsVpn ? "Закрыть полностью (сначала отключит VPN)" : "Остановить программу") : "Запустить только эту программу");
+            ToolTip.SetTip(act, run ? (it.IsVpn ? Language.Text("Закрыть полностью (сначала отключит VPN)", "Quit completely (disconnect VPN first)") : Language.Text("Остановить программу", "Stop app")) : Language.Text("Запустить только эту программу", "Launch this app only"));
             buttons.Children.Add(act);
         }
 
@@ -487,19 +489,19 @@ public partial class MainWindow : Window
         void Add(string header, Func<Task> act) { var mi = new MenuItem { Header = header }; mi.Click += async (_, _) => await act(); m.Items.Add(mi); }
         var siblings = e.Cfg.Items.Where(x => e.Cfg.Group(x) == e.Cfg.Group(it)).ToList();
         int idx = siblings.IndexOf(it);
-        Add("Подробности", () => Ui.Info(this, it.Name, Details(it)));
+        Add(Language.Text("Подробности", "Details"), () => Ui.Info(this, it.Name, Details(it)));
         if (e.Cfg.Grouping == "custom")
             foreach (var group in e.Cfg.Sections.Where(s => s != e.Cfg.Group(it)))
-                Add("Перенести в «" + group + "»", () => { e.Cfg.MoveItem(it, group); SaveLayout(); return Task.CompletedTask; });
+                Add(Language.Text("Перенести в «", "Move to «") + Language.Label(group) + "»", () => { e.Cfg.MoveItem(it, group); SaveLayout(); return Task.CompletedTask; });
         Known k = Catalog.Get(it.Kind);
-        if (k?.Page != null) Add("Скачать с официального сайта", async () => await Dialogs.Page(this, k));
-        if (it.Kind == "zapret" && exists) Add("Переустановить zapret", async () => await Install(it));
-        if (idx > 0) Add("Выше", () => { Move(it, -1); return Task.CompletedTask; });
-        if (idx < siblings.Count - 1) Add("Ниже", () => { Move(it, 1); return Task.CompletedTask; });
-        Add("Изменить", async () => { await Dialogs.Edit(this, e, it); Rebuild(); });
-        Add("Убрать из списка", async () =>
+        if (k?.Page != null) Add(Language.Text("Скачать с официального сайта", "Download from official site"), async () => await Dialogs.Page(this, k));
+        if (it.Kind == "zapret" && exists) Add(Language.Text("Переустановить zapret", "Reinstall zapret"), async () => await Install(it));
+        if (idx > 0) Add(Language.Text("Выше", "Move up"), () => { Move(it, -1); return Task.CompletedTask; });
+        if (idx < siblings.Count - 1) Add(Language.Text("Ниже", "Move down"), () => { Move(it, 1); return Task.CompletedTask; });
+        Add(Language.Text("Изменить", "Edit"), async () => { await Dialogs.Edit(this, e, it); Rebuild(); });
+        Add(Language.Text("Убрать из списка", "Remove from list"), async () =>
         {
-            if (!await Ui.Ask(this, "Убрать «" + it.Name + "»?", "Программа останется на компьютере — уйдёт только карточка из списка.", "Убрать")) return;
+            if (!await Ui.Ask(this, Language.Text("Убрать «", "Remove «") + it.Name + "»?", Language.Text("Программа останется на компьютере — уйдёт только карточка из списка.", "Only the card will be removed. The app will stay installed."), Language.Text("Убрать", "Remove"))) return;
             e.Cfg.Items.Remove(it); e.Save(); Rebuild();
         });
         return m;
@@ -520,23 +522,23 @@ public partial class MainWindow : Window
         Known k = Catalog.Get(it.Kind);
         if (k == null) return;
         string how = k.Kind == "zapret"
-            ? "Старт-пак скачает перенос zapret для Linux с GitHub, стратегии Flowseal и nfqws. Если в системе нет git, curl или nftables — поставит их из репозиториев системы (спросит пароль)."
-            : k.Flatpak != null && Sys.HasFlatpak ? "Программа поставится из Flathub — пароль не нужен."
-            : k.BinAsset != null ? "Старт-пак скачает программу из официального выпуска на GitHub и сверит контрольную сумму. Пароль не нужен."
-            : k.GithubRepo != null && Sys.Os().PackageManager != null ? "Старт-пак скачает официальный пакет с GitHub, сверит контрольную сумму и установит его (система спросит пароль)."
-            : k.AptPackage != null && Sys.Os().PackageManager == "apt" ? "Программа поставится из репозитория системы (система спросит пароль)."
+            ? Language.Text("Старт-пак скачает перенос zapret для Linux с GitHub, стратегии Flowseal и nfqws. Если в системе нет git, curl или nftables — поставит их из репозиториев системы (спросит пароль).", "StartPack will download zapret for Linux, Flowseal strategies and nfqws from GitHub. Missing dependencies (git, curl and nftables) will be installed from system repositories with administrator privileges.")
+            : k.Flatpak != null && Sys.HasFlatpak ? Language.Text("Программа поставится из Flathub — пароль не нужен.", "This app will be installed from Flathub without a password.")
+            : k.BinAsset != null ? Language.Text("Старт-пак скачает программу из официального выпуска на GitHub и сверит контрольную сумму. Пароль не нужен.", "StartPack will download the official GitHub release and verify its checksum. No password required.")
+            : k.GithubRepo != null && Sys.Os().PackageManager != null ? Language.Text("Старт-пак скачает официальный пакет с GitHub, сверит контрольную сумму и установит его (система спросит пароль).", "StartPack will download the official GitHub package, verify its checksum and install it. A password is required.")
+            : k.AptPackage != null && Sys.Os().PackageManager == "apt" ? Language.Text("Программа поставится из репозитория системы (система спросит пароль).", "Install from system repositories with administrator privileges.")
             : null;
         if (how == null) { await Dialogs.Page(this, k); return; }
-        if (!await Ui.Ask(this, "Установить " + k.Name + "?", how, "Установить")) return;
-        it.Busy = true; it.Message = "готовлю установку…"; Rebuild();
+        if (!await Ui.Ask(this, Language.Text("Установить ", "Install ") + k.Name + "?", how, Language.Text("Установить", "Install"))) return;
+        it.Busy = true; it.Message = Language.Text("готовлю установку…", "preparing installation…"); Rebuild();
         string err = await e.Install(it, s => Dispatcher.UIThread.Post(() => { it.Message = s; Rebuild(); }));
         it.Busy = false;
-        it.Message = err == null ? null : err == "page" ? null : "не установилась: " + err;
+        it.Message = err == null ? null : err == "page" ? null : Language.Text("не установилась: ", "installation failed: ") + err;
         it.MessageIsError = err != null && err != "page";
         Rebuild();
         if (err == "page") await Dialogs.Page(this, k);
-        else if (err == null) Say(k.Name + " установлена.");
-        else if (await Ui.Ask(this, "Не получилось установить " + k.Name, err + "\n\nМожно поставить с официального сайта — Старт-пак потом найдёт программу сам.", "Открыть сайт", "Закрыть"))
+        else if (err == null) Say(k.Name + Language.Text(" установлена.", " installed."));
+        else if (await Ui.Ask(this, Language.Text("Не получилось установить ", "Could not install ") + k.Name, err + Language.Text("\n\nМожно поставить с официального сайта — Старт-пак потом найдёт программу сам.", "\n\nInstall from the official website and StartPack will detect the app automatically."), Language.Text("Открыть сайт", "Open website"), Language.Text("Закрыть", "Close")))
             Sys.Open(k.Page);
     }
 }

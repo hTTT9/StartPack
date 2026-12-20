@@ -36,6 +36,7 @@ public class ZapretSettings
 public partial class Config
 {
     public int Version { get; set; } = 1;
+    public string LanguageMode { get; set; } = "system";
     public string Theme { get; set; } = "system";          // dark, light, system
     public bool PauseZapretForVpn { get; set; } = true;  // пока подключён VPN, zapret выключен
     public bool CheckUpdates { get; set; } = true;
@@ -84,6 +85,10 @@ public static class Store
                     c.Items ??= new List<Item>();
                     c.Items.RemoveAll(i => i == null);
                     c.Zapret ??= new ZapretSettings();
+                    Language.Select(c.LanguageMode);
+                    foreach (var item in c.Items)
+                        if (item.Kind == "zapret" && item.Name is "zapret (Discord и YouTube)" or "zapret (Discord and YouTube)")
+                            item.Name = Catalog.Get("zapret").Name;
                     c.NormalizeLayout();
                     return c;
                 }
@@ -92,7 +97,7 @@ public static class Store
         catch (Exception ex)
         {
             try { File.Copy(ConfigPath, ConfigPath + ".broken", true); } catch { }
-            Log.Write("настройки", "не прочитались: " + ex.Message + " — собраны заново");
+            Log.Write(Language.Text("настройки", "settings"), Language.Text("не прочитались: ", "could not read: ") + ex.Message + Language.Text(" — собраны заново", " — restored defaults"));
         }
         FirstRun = true;
         Config fresh = new() { Items = Catalog.StandardSet() };

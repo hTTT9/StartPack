@@ -89,38 +89,38 @@ public static class Zapret
     // Запустить (или перезапустить с новой стратегией). Ставит службу при первом запуске — тогда zapret стартует и при загрузке.
     public static async Task<string> Start(ZapretSettings s)
     {
-        if (!Installed) return "zapret ещё не установлен — нажмите «Установить» на карточке";
+        if (!Installed) return Language.Text("zapret ещё не установлен — нажмите «Установить» на карточке", "zapret is missing — select Install on its card");
         if (!Strategies().Contains(s.Strategy))
         {
             string first = Strategies().FirstOrDefault(n => n == "general_alt.bat") ?? Strategies().FirstOrDefault();
-            if (first == null) return "в папке zapret нет стратегий — переустановите его";
+            if (first == null) return Language.Text("в папке zapret нет стратегий — переустановите его", "no strategies found — reinstall zapret");
             s.Strategy = first;
         }
         WriteConfig(s);
         bool inst = ServiceInstalled;
-        Log.Write("zapret", (inst ? "перезапуск службы" : "установка службы") + ", стратегия " + Pretty(s.Strategy));
+        Log.Write("zapret", (inst ? Language.Text("перезапуск службы", "restart service") : Language.Text("установка службы", "install service")) + Language.Text(", стратегия ", ", strategy ") + Pretty(s.Strategy));
         var r = await Sys.RunElevated("/usr/bin/env", new[] { "bash", Script, "service", inst ? "restart" : "install" }, 120000, Dir);
         if (r.Code != 0) return Short(r);
         for (int i = 0; i < 40 && !Running(); i++) await Task.Delay(250);
-        return Running() ? null : "служба запустилась, но процесс nfqws не появился — подробности в журнале";
+        return Running() ? null : Language.Text("служба запустилась, но процесс nfqws не появился — подробности в журнале", "service started but nfqws was not detected. See log for details");
     }
 
     public static async Task<string> Stop()
     {
         if (!Installed) return null;
-        Log.Write("zapret", "остановка");
+        Log.Write("zapret", Language.Text("остановка", "stop"));
         string[] cmd = ServiceInstalled ? new[] { "bash", Script, "service", "stop" } : new[] { "bash", Script, "kill" };
         var r = await Sys.RunElevated("/usr/bin/env", cmd, 60000, Dir);
         if (r.Code != 0) return Short(r);
         for (int i = 0; i < 40 && Running(); i++) await Task.Delay(250);
-        return Running() ? "zapret не остановился" : null;
+        return Running() ? Language.Text("zapret не остановился", "zapret did not stop") : null;
     }
 
     static string Short(Sys.RunResult r)
     {
-        Log.Write("zapret", "ошибка (код " + r.Code + "): " + r.Output);
+        Log.Write("zapret", Language.Text("ошибка (код ", "error (code ") + r.Code + "): " + r.Output);
         string last = r.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault() ?? "";
-        return r.Code is 126 or 127 or -2 ? r.Output : "не получилось (код " + r.Code + ")" + (last.Length > 0 ? ": " + last : "");
+        return r.Code is 126 or 127 or -2 ? r.Output : Language.Text("не получилось (код ", "failed (code ") + r.Code + ")" + (last.Length > 0 ? ": " + last : "");
     }
 
     // ---------------------------------------------------------------- установка
@@ -135,12 +135,12 @@ public static class Zapret
         if (missing.Count > 0)
         {
             var os = Sys.Os();
-            if (os.PackageManager == null) return "не хватает программ: " + string.Join(", ", missing) + ". Установите их через менеджер пакетов системы";
-            progress("ставлю " + string.Join(", ", missing) + "…");
+            if (os.PackageManager == null) return Language.Text("не хватает программ: ", "missing tools: ") + string.Join(", ", missing) + Language.Text(". Установите их через менеджер пакетов системы", ". Install them using your package manager");
+            progress(Language.Text("ставлю ", "installing ") + string.Join(", ", missing) + "…");
             var r = os.PackageManager == "apt"
                 ? await Sys.RunElevated("/usr/bin/env", new[] { "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y" }.Concat(missing), 900000)
                 : await Sys.RunElevated("/usr/bin/env", new[] { "dnf", "install", "-y" }.Concat(missing), 900000);
-            if (r.Code != 0) return "не поставились " + string.Join(", ", missing) + ": " + r.Output.Split('\n').LastOrDefault(l => l.Trim().Length > 0);
+            if (r.Code != 0) return Language.Text("не поставились ", "installation failed for ") + string.Join(", ", missing) + ": " + r.Output.Split('\n').LastOrDefault(l => l.Trim().Length > 0);
         }
 
         string own = Path.Combine(Store.DataDir, "zapret");
@@ -148,21 +148,21 @@ public static class Zapret
         Directory.CreateDirectory(tmp);
         try
         {
-            progress("скачиваю zapret для Linux…");
+            progress(Language.Text("скачиваю zapret для Linux…", "downloading zapret for Linux…"));
             string tgz = Path.Combine(tmp, "src.tar.gz");
             await Net.Download("https://github.com/" + Repo + "/archive/" + Rev + ".tar.gz", tgz);
             var x = await Sys.Run("tar", new[] { "-xzf", tgz, "-C", tmp });
-            if (x.Code != 0) return "архив не распаковался: " + x.Output;
+            if (x.Code != 0) return Language.Text("архив не распаковался: ", "failed to extract archive: ") + x.Output;
             string src = Directory.GetDirectories(tmp).FirstOrDefault(d => File.Exists(Path.Combine(d, "service.sh")));
-            if (src == null) return "в архиве нет service.sh — похоже, перенос zapret изменился";
+            if (src == null) return Language.Text("в архиве нет service.sh — похоже, перенос zapret изменился", "missing service.sh — the Linux package may have changed");
             string keepConf = File.Exists(Path.Combine(own, "conf.env")) ? File.ReadAllText(Path.Combine(own, "conf.env")) : null;
             if (Directory.Exists(own)) Directory.Delete(own, true);
             Directory.CreateDirectory(Path.GetDirectoryName(own)!);
             var mv = await Sys.Run("mv", new[] { src, own });
-            if (mv.Code != 0) return "не получилось переложить zapret: " + mv.Output;
+            if (mv.Code != 0) return Language.Text("не получилось переложить zapret: ", "failed to move zapret: ") + mv.Output;
             if (keepConf != null) File.WriteAllText(Path.Combine(own, "conf.env"), keepConf);
 
-            progress("скачиваю стратегии и nfqws…");
+            progress(Language.Text("скачиваю стратегии и nfqws…", "downloading strategies and nfqws…"));
             // download-deps зовёт sudo только чтобы стереть свой же архив в /tmp. Из окна программы терминала нет,
             // и sudo там не спросит пароль, а упадёт — подкладываем «sudo», который просто выполняет команду от пользователя.
             // (не в /tmp: там бывает noexec)
@@ -173,9 +173,9 @@ public static class Zapret
             File.SetUnixFileMode(fakeSudo, (UnixFileMode)0b111_101_101);
             var env = new Dictionary<string, string> { ["PATH"] = shim + ":" + (Environment.GetEnvironmentVariable("PATH") ?? "/usr/bin:/bin") };
             var dl = await Sys.Run("/usr/bin/env", new[] { "bash", Path.Combine(own, "service.sh"), "download-deps", "--default" }, 900000, own, env);
-            Log.Write("zapret", "download-deps: код " + dl.Code + " — " + dl.Output.Replace('\n', ' '));
-            if (!IsComplete(own)) return "не скачались стратегии или nfqws (код " + dl.Code + ") — подробности в журнале";
-            Log.Write("zapret", "установлен в " + own + ", стратегий: " + Strategies().Count);
+            Log.Write("zapret", Language.Text("download-deps: код ", "download-deps: code ") + dl.Code + " — " + dl.Output.Replace('\n', ' '));
+            if (!IsComplete(own)) return Language.Text("не скачались стратегии или nfqws (код ", "strategy or nfqws download failed (code ") + dl.Code + Language.Text(") — подробности в журнале", ") — see log for details");
+            Log.Write("zapret", Language.Text("установлен в ", "installed in ") + own + Language.Text(", стратегий: ", ", strategies: ") + Strategies().Count);
             return null;
         }
         finally

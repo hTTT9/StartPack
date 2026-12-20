@@ -136,7 +136,7 @@ public static class Sys
         if (await Task.WhenAny(done, Task.Delay(timeoutMs)) != done)
         {
             try { p.Kill(true); } catch { }
-            return new RunResult(-1, "не закончилось за " + timeoutMs / 1000 + " с");
+            return new RunResult(-1, Language.Text("не закончилось за ", "timed out after ") + timeoutMs / 1000 + Language.Text(" с", " s"));
         }
         sb.Append(await o).Append(await e);
         return new RunResult(p.ExitCode, sb.ToString());
@@ -158,13 +158,13 @@ public static class Sys
     public static async Task<RunResult> RunElevated(string file, IEnumerable<string> args, int timeoutMs = 600000, string workDir = null)
     {
         string[] pre = ElevatePrefix();
-        if (pre == null) return new RunResult(-2, "в системе нет pkexec и sudo — нечем получить права администратора");
+        if (pre == null) return new RunResult(-2, Language.Text("в системе нет pkexec и sudo — нечем получить права администратора", "pkexec and sudo are missing. Cannot request administrator privileges"));
         if (pre.Length == 0) return await Run(file, args, timeoutMs, workDir);
         var all = pre.Skip(1).Append(file).Concat(args).ToList();
         RunResult r = await Run(pre[0], all, timeoutMs, workDir);
         // pkexec: 126 — пользователь отменил окно, 127 — не прошла проверка подлинности
         if (pre[0] == "pkexec" && (r.Code == 126 || r.Code == 127))
-            return new RunResult(r.Code, "отменено — без прав администратора это не сделать");
+            return new RunResult(r.Code, Language.Text("отменено — без прав администратора это не сделать", "cancelled — administrator privileges required"));
         return r;
     }
 
@@ -207,7 +207,7 @@ public static class Sys
     public static void Open(string what)
     {
         try { Launch(Which("xdg-open") ?? "xdg-open", new[] { what }); }
-        catch (Exception ex) { Log.Write("открыть", what + ": " + ex.Message); }
+        catch (Exception ex) { Log.Write(Language.Text("открыть", "open"), what + ": " + ex.Message); }
     }
 
     // ---------------------------------------------------------------- автозапуск при входе
@@ -225,7 +225,7 @@ public static class Sys
         if (!on) { if (File.Exists(AutostartFile)) File.Delete(AutostartFile); return; }
         Directory.CreateDirectory(Path.GetDirectoryName(AutostartFile)!);
         File.WriteAllText(AutostartFile,
-            "[Desktop Entry]\nType=Application\nName=Старт-пак\nComment=Запустить всё при входе в систему\n" +
+            Language.Text("[Desktop Entry]\nType=Application\nName=Старт-пак\nComment=Запустить всё при входе в систему\n", "[Desktop Entry]\nType=Application\nName=StartPack\nComment=Launch enabled apps at login\n") +
             "Exec=\"" + SelfPath + "\" --autorun\nIcon=startpack\nTerminal=false\nX-GNOME-Autostart-enabled=true\n");
     }
 }

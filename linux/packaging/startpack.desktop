@@ -1,8 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=Старт-пак
-GenericName=Запуск программ одной кнопкой
-Comment=zapret, прокси, VPN, Telegram и Discord одной кнопкой
+Name=StartPack
+Name[ru]=Старт-пак
+GenericName=Application launcher
+GenericName[ru]=Запуск программ одной кнопкой
+Comment=Launch groups of applications and check network connectivity
+Comment[ru]=Запускайте группы программ и проверяйте доступность сервисов
 Exec=startpack
 Icon=startpack
 Terminal=false

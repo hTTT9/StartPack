@@ -18,9 +18,10 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        Language.Select("system");
         if (args.Length > 0 && args[0] == "--selftest") return SelfTest.Run(args.Length > 1 ? args[1] : "selftest.log");
         if (args.Length > 0 && args[0] == "--screenshots") return Shots.Run(args.Length > 1 ? args[1] : "shots");
-        if (args.Contains("--version")) { Console.WriteLine("Старт-пак для Linux " + App.Version); return 0; }
+        if (args.Contains("--version")) { Console.WriteLine(Language.Text("Старт-пак для Linux ", "StartPack for Linux ") + App.Version); return 0; }
         if (args.Contains("--autorun")) return Autorun();
 
         if (!SingleInstance.Acquire()) return 0;   // уже открыт — показали его окно
@@ -37,7 +38,7 @@ public static class Program
     {
         var cfg = Store.Load();
         var e = new Engine(cfg);
-        Log.Write("старт", "автозапуск при входе в систему");
+        Log.Write(Language.Text("старт", "startup"), Language.Text("автозапуск при входе в систему", "launch at login"));
         Thread.Sleep(5000);   // дать сети подняться
         e.RunAll().GetAwaiter().GetResult();
         return 0;
@@ -69,7 +70,7 @@ public static class SingleInstance
 
 public class App : Application
 {
-    public const string Version = "1.1.0";
+    public const string Version = "1.1.1";
     public static bool Updated, Capturing;
     public static Config Cfg;
     public static Engine Engine;

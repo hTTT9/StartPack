@@ -84,7 +84,7 @@ public static class Ui
                     string file = System.IO.Path.Combine(dir, "icons", "hicolor", $"{px}x{px}", "apps", n + ".png");
                     if (!System.IO.File.Exists(file)) continue;
                     try { return icons[kind] = new Avalonia.Media.Imaging.Bitmap(file); }
-                    catch (Exception ex) { Log.Write("значок", ex.Message); }
+                    catch (Exception ex) { Log.Write(Language.Text("значок", "icon"), ex.Message); }
                 }
         return null;
     }
@@ -134,9 +134,9 @@ public static class Ui
     };
 
     // Вопрос с двумя кнопками. true — первая.
-    public static async Task<bool> Ask(Window owner, string title, string text, string yes, string no = "Отмена")
+    public static async Task<bool> Ask(Window owner, string title, string text, string yes, string no = null)
     {
-        bool result = false;
+        no ??= Language.Text("Отмена", "Cancel"); bool result = false;
         var panel = new StackPanel { Spacing = 14 };
         panel.Children.Add(Text(title, 17, weight: FontWeight.SemiBold, wrap: true));
         panel.Children.Add(Text(text, 14, Pal.TextDim, wrap: true));
@@ -149,5 +149,5 @@ public static class Ui
         return result;
     }
 
-    public static Task Info(Window owner, string title, string text) => Ask(owner, title, text, "Понятно", null);
+    public static Task Info(Window owner, string title, string text) => Ask(owner, title, text, Language.Text("Понятно", "Got it"), null);
 }

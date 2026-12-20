@@ -9,7 +9,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>startpack</AssemblyName>
     <RootNamespace>StartPack.Linux</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <InvariantGlobalization>true</InvariantGlobalization>
     <NoWarn>CA1416</NoWarn>
     <SatelliteResourceLanguages>ru</SatelliteResourceLanguages>

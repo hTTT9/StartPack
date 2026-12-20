@@ -9,7 +9,7 @@ namespace StartPack.Linux;
 
 public sealed class PanelOptions
 {
-    public static readonly string[] Names={"Открыть Старт-пак","Запустить профиль","Оверлей","Проверить связь","VPN и zapret","Оформление"};
+    public static string[] Names => new[] {Language.Text("Открыть Старт-пак", "Open StartPack"),Language.Text("Запустить профиль", "Launch profile"),Language.Text("Оверлей", "Overlay"),Language.Text("Проверить связь", "Check connectivity"),Language.Text("VPN и zapret", "VPN and zapret"),Language.Text("Оформление", "Appearance")};
     public static readonly string[] Icons={"⌂","▶","▣","↻","◎","⚙"};
     public bool Enabled {get;set;}
     public int[] Order {get;set;}={0,1,2,3,4,5};
@@ -47,7 +47,7 @@ public partial class MainWindow
         var o=C.Panel;
         if(!o.Enabled||!IsVisible){panel?.Close();return;}
         if(panel==null){
-            panel=new Window{Title="Старт-пак · Мини-панель",CanResize=false,Topmost=true,ShowInTaskbar=false,
+            panel=new Window{Title=Language.Text("Старт-пак · Мини-панель", "StartPack · Mini panel"),CanResize=false,Topmost=true,ShowInTaskbar=false,
                 SystemDecorations=SystemDecorations.None,Background=Brushes.Transparent,
                 TransparencyLevelHint=new[]{WindowTransparencyLevel.Transparent},ShowActivated=false};
             panel.Closed+=(_,_)=>panel=null;
@@ -65,7 +65,7 @@ public partial class MainWindow
         var row=Row(0);
         var grip=Ui.Text("⠿",16,Pal.TextDim);grip.Width=28;grip.TextAlignment=TextAlignment.Center;
         grip.Height=w.Height;grip.VerticalAlignment=VerticalAlignment.Center;grip.Padding=new Thickness(0,8,0,0);
-        ToolTip.SetTip(grip,"Потяните для перемещения");row.Children.Add(grip);
+        ToolTip.SetTip(grip,Language.Text("Потяните для перемещения", "Drag to move"));row.Children.Add(grip);
         PixelPoint? down=null;PixelPoint origin=default;
         grip.PointerPressed+=(_,a)=>{if(!a.GetCurrentPoint(grip).Properties.IsLeftButtonPressed)return;
             down=grip.PointToScreen(a.GetPosition(grip));origin=w.Position;a.Pointer.Capture(grip);};
@@ -78,7 +78,7 @@ public partial class MainWindow
         foreach(var k in ids.Append(-1)){
             var b=Ui.Btn(k<0?"×":PanelOptions.Icons[k],Kind.Ghost,null,o.Icon);
             b.Width=cell;b.Height=w.Height;b.MinWidth=0;b.Padding=new Thickness(0);
-            ToolTip.SetTip(b,k<0?"Скрыть панель":PanelOptions.Names[k]);
+            ToolTip.SetTip(b,k<0?Language.Text("Скрыть панель", "Hide panel"):PanelOptions.Names[k]);
             b.Click+=async (_,_)=>{
                 switch(k){
                     case -1:o.Enabled=false;e.Save();UpdatePanel();break;
@@ -107,19 +107,19 @@ public partial class MainWindow
         foreach(var it in C.Items.Where(i=>i.IsVpn||i.Kind=="zapret").OrderByDescending(i=>i.Kind=="zapret")){
             if(C.Panel.Hidden.Contains(it.Id))continue;
             bool up=e.IsRunning(it),connected=it.IsVpn&&Vpn.Connected(it,e.Procs);
-            string title=it.Kind=="zapret"?(up?"Остановить zapret":e.AnyVpnConnected()?"Перейти на zapret":"Запустить zapret"):
-                (it.Kind=="happ"?"Открыть ":connected?"Отключить ":"Подключить ")+it.Name;
+            string title=it.Kind=="zapret"?(up?Language.Text("Остановить zapret", "Stop zapret"):e.AnyVpnConnected()?Language.Text("Перейти на zapret", "Switch to zapret"):Language.Text("Запустить zapret", "Start zapret")):
+                (it.Kind=="happ"?Language.Text("Открыть ", "Open "):connected?Language.Text("Отключить ", "Disconnect "):Language.Text("Подключить ", "Connect "))+it.Name;
             Option(menu,title,async ()=>{
                 if(switching||it.Busy)return;
                 switching=true;
                 try{
-                    if(!Catalog.Exists(it)){await Ui.Info(this,it.Name,"Установите программу на её карточке.");return;}
+                    if(!Catalog.Exists(it)){await Ui.Info(this,it.Name,Language.Text("Установите программу на её карточке.", "Install the app from its card."));return;}
                     if(it.Kind=="zapret"){
                         if(e.IsRunning(it)){await e.StopOne(it);return;}
-                        if(Vpn.HappConnected(e.Procs)){await Ui.Info(this,"Happ подключён","Отключите VPN в окне Happ и повторите запуск zapret.");return;}
+                        if(Vpn.HappConnected(e.Procs)){await Ui.Info(this,Language.Text("Happ подключён", "Happ is connected"),Language.Text("Отключите VPN в окне Happ и повторите запуск zapret.", "Disconnect the VPN in Happ and try starting zapret again."));return;}
                         var warp=C.Items.FirstOrDefault(i=>i.Kind=="warp"&&Vpn.Connected(i,e.Procs));
                         if(warp!=null){
-                            if(!await Ui.Ask(this,"Перейти на zapret?","Соединение WARP будет прервано.","Отключить WARP"))return;
+                            if(!await Ui.Ask(this,Language.Text("Перейти на zapret?", "Switch to zapret?"),Language.Text("Соединение WARP будет прервано.", "WARP will disconnect."),Language.Text("Отключить WARP", "Disconnect WARP")))return;
                             await e.Disconnect(warp,false);
                             if(e.AnyVpnConnected())return;
                         }
@@ -131,7 +131,7 @@ public partial class MainWindow
                 }catch(Exception ex){Say(ex.Message);}finally{switching=false;}
             });
         }
-        Option(menu,"Настроить список…",async()=>{await Dialogs.PanelSettings(this,e);UpdatePanel();});
+        Option(menu,Language.Text("Настроить список…", "Edit list…"),async()=>{await Dialogs.PanelSettings(this,e);UpdatePanel();});
         menu.ShowAt(b);
     }
 }

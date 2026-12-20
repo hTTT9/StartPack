@@ -1,5 +1,15 @@
 # Старт-пак для Linux — изменения
 
+## 1.1.1
+- Интерфейс на русском и английском языках. При первом запуске Старт-пак учитывает язык системы.
+- В настройках можно выбрать язык вручную. Выбор сохраняется и применяется после перезапуска.
+- Обновлены описание приложения и четыре снимка для каталога AppImage.
+
+### English
+- StartPack uses Russian on Russian systems and English elsewhere, including the C locale.
+- Choose System, Russian or English in Settings. Restart StartPack to apply the change.
+- Updated desktop and AppStream descriptions and four screenshots.
+
 ## 1.1.0
 - Мини-панель с выбором монитора, положения, прозрачности и порядка кнопок. В меню можно оставить нужные клиенты VPN и zapret.
 - Свои цвета фона, акцента и статусов, настройка непрозрачности оверлея. Изменения видны в главном окне сразу.

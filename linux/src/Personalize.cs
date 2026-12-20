@@ -16,13 +16,13 @@ public static partial class Dialogs
     static Control ColorRow(string title,string current,Action<string> changed){
         var row=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};
         var hex=new TextBox{Watermark="#RRGGBB",Text=Pal.Custom(current)?current:"",Width=108,MaxLength=7};
-        ToolTip.SetTip(hex,"Свой цвет в формате #RRGGBB");
+        ToolTip.SetTip(hex,Language.Text("Свой цвет в формате #RRGGBB", "Custom color as #RRGGBB"));
         foreach(string value in new[]{"#4267C9","#27A984","#9968C7","#EEAD46","#DD6892"}){
             var pick=new Button{Width=30,Height=30,MinWidth=0,Padding=new Thickness(0),Background=Pal.Brush(value),CornerRadius=new CornerRadius(8)};
             ToolTip.SetTip(pick,value);pick.Click+=(_,_)=>hex.Text=value;row.Children.Add(pick);
         }
         row.Children.Add(hex);
-        var reset=Ui.Btn("Сброс");reset.Click+=(_,_)=>{hex.Text="";changed(null);};row.Children.Add(reset);
+        var reset=Ui.Btn(Language.Text("Сброс", "Reset"));reset.Click+=(_,_)=>{hex.Text="";changed(null);};row.Children.Add(reset);
         hex.TextChanged+=(_,_)=>{
             if(Pal.Custom(hex.Text)){hex.BorderBrush=Pal.Border;changed(hex.Text);}
             else if(string.IsNullOrEmpty(hex.Text)){hex.BorderBrush=Pal.Border;}
@@ -41,8 +41,8 @@ public static partial class Dialogs
         var o=c.Panel;
         var p=new StackPanel{Spacing=12};
         void Live(){o.Normalize();owner.UpdatePanel();e.Save();}
-        p.Children.Add(Toggle("Мини-панель поверх окон","Перетаскивайте за ⠿. Положение зависит от оконного менеджера.",o.Enabled,v=>{o.Enabled=v;Live();}));
-        p.Children.Add(Section("КНОПКИ · ПОТЯНИТЕ ЗА ⠿ ДЛЯ ПЕРЕСТАНОВКИ"));
+        p.Children.Add(Toggle(Language.Text("Мини-панель поверх окон", "Keep mini panel on top"),Language.Text("Перетаскивайте за ⠿. Положение зависит от оконного менеджера.", "Drag using ⠿. Position depends on your window manager."),o.Enabled,v=>{o.Enabled=v;Live();}));
+        p.Children.Add(Section(Language.Text("КНОПКИ · ПОТЯНИТЕ ЗА ⠿ ДЛЯ ПЕРЕСТАНОВКИ", "BUTTONS · DRAG ⠿ TO REORDER")));
         var list=new StackPanel{Spacing=2};
         p.Children.Add(list);
         void Rows(){
@@ -80,23 +80,23 @@ public static partial class Dialogs
             }
         }
         Rows();
-        p.Children.Add(Section("VPN И ZAPRET · ПОКАЗЫВАТЬ В МЕНЮ"));
+        p.Children.Add(Section(Language.Text("VPN И ZAPRET · ПОКАЗЫВАТЬ В МЕНЮ", "VPN AND ZAPRET · SHOW IN MENU")));
         foreach(var it in c.Items.Where(x=>x.Kind=="zapret"||x.IsVpn).OrderByDescending(x=>x.Kind=="zapret")){
             p.Children.Add(Toggle(it.Name,null,!o.Hidden.Contains(it.Id),v=>{o.Hidden.Remove(it.Id);if(!v)o.Hidden.Add(it.Id);Live();}));
         }
-        p.Children.Add(Section("ПОЛОЖЕНИЕ И ЦВЕТ"));
+        p.Children.Add(Section(Language.Text("ПОЛОЖЕНИЕ И ЦВЕТ", "POSITION AND COLOR")));
         var screens=owner.Screens.All;
-        var monitor=new ComboBox{ItemsSource=new[]{"Основной"}.Concat(screens.Select((s,i)=>$"Монитор {i+1} · {s.Bounds.Width} × {s.Bounds.Height}")).ToArray(),SelectedIndex=o.Monitor<=screens.Count?o.Monitor:0};
-        monitor.SelectionChanged+=(_,_)=>{o.Monitor=monitor.SelectedIndex;Live();};p.Children.Add(Field("Монитор",monitor));
-        p.Children.Add(Field("Расположение",Choice(new[]{"Справа","Слева","По центру"},new[]{"0","1","2"},o.Anchor.ToString(),v=>{o.Anchor=int.Parse(v);Live();})));
-        p.Children.Add(Number("Сдвиг X",o.X,-16000,16000,v=>{o.X=v;Live();}));
-        p.Children.Add(Number("Сдвиг Y",o.Y,-16000,16000,v=>{o.Y=v;Live();}));
-        p.Children.Add(Number("Значки",o.Icon,12,32,v=>{o.Icon=v;Live();}));
-        p.Children.Add(Number("Интервал",o.Gap,4,36,v=>{o.Gap=v;Live();}));
-        p.Children.Add(Number("Прозрачность, %",o.Transparency,0,100,v=>{o.Transparency=v;Live();}));
-        p.Children.Add(ColorRow("Фон",o.Fill,v=>{o.Fill=v;Live();}));
-        var w=Ui.Dialog("Мини-панель",new ScrollViewer{Content=p,MaxHeight=Math.Clamp(owner.Bounds.Height-88,340,700)},640);
-        var ok=Ui.Btn("Готово",Kind.Primary);ok.Click+=(_,_)=>w.Close();p.Children.Add(ok);
+        var monitor=new ComboBox{ItemsSource=new[]{Language.Text("Основной", "Primary")}.Concat(screens.Select((s,i)=>Language.Text($"Монитор {i+1} · {s.Bounds.Width} × {s.Bounds.Height}", $"Display {i+1} · {s.Bounds.Width} × {s.Bounds.Height}"))).ToArray(),SelectedIndex=o.Monitor<=screens.Count?o.Monitor:0};
+        monitor.SelectionChanged+=(_,_)=>{o.Monitor=monitor.SelectedIndex;Live();};p.Children.Add(Field(Language.Text("Монитор", "Display"),monitor));
+        p.Children.Add(Field(Language.Text("Расположение", "Position"),Choice(new[]{Language.Text("Справа", "Right"),Language.Text("Слева", "Left"),Language.Text("По центру", "Center")},new[]{"0","1","2"},o.Anchor.ToString(),v=>{o.Anchor=int.Parse(v);Live();})));
+        p.Children.Add(Number(Language.Text("Сдвиг X", "Offset X"),o.X,-16000,16000,v=>{o.X=v;Live();}));
+        p.Children.Add(Number(Language.Text("Сдвиг Y", "Offset Y"),o.Y,-16000,16000,v=>{o.Y=v;Live();}));
+        p.Children.Add(Number(Language.Text("Значки", "Icons"),o.Icon,12,32,v=>{o.Icon=v;Live();}));
+        p.Children.Add(Number(Language.Text("Интервал", "Spacing"),o.Gap,4,36,v=>{o.Gap=v;Live();}));
+        p.Children.Add(Number(Language.Text("Прозрачность, %", "Opacity, %"),o.Transparency,0,100,v=>{o.Transparency=v;Live();}));
+        p.Children.Add(ColorRow(Language.Text("Фон", "Background"),o.Fill,v=>{o.Fill=v;Live();}));
+        var w=Ui.Dialog(Language.Text("Мини-панель", "Mini panel"),new ScrollViewer{Content=p,MaxHeight=Math.Clamp(owner.Bounds.Height-88,340,700)},640);
+        var ok=Ui.Btn(Language.Text("Готово", "Done"),Kind.Primary);ok.Click+=(_,_)=>w.Close();p.Children.Add(ok);
         await w.ShowDialog(parent??owner);
     }
 }

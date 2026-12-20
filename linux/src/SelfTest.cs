@@ -85,8 +85,15 @@ public static class SelfTest
         cfg.Grouping = "custom"; cfg.Sections.Insert(0, "Игры");
         cfg.MoveItem(cfg.Items[2], "Игры"); cfg.Folded.Add("Игры");
         Ok(cfg.Queue().Select(i => i.Name).SequenceEqual(new[] { "VPN", "Первая" }) && cfg.Queue("Игры").Count == 1, "порядок запуска, разделы и сворачивание");
+        Ok(Language.IsRussian("system", "", "ru_RU.UTF-8", "en") &&
+            !Language.IsRussian("system", "C", "ru") && !Language.IsRussian("system") &&
+            !Language.IsRussian("system", "en_US.UTF-8") && !Language.IsRussian("system", "de_DE") &&
+            Language.IsRussian("ru", "C") && !Language.IsRussian("en", "ru"), "выбор языка");
+        cfg.LanguageMode = "ru";
         cfg.Theme = "dark"; cfg.View = "tiles"; Store.Save(cfg);
         var saved = Store.Load();
+        Ok(saved.LanguageMode == "ru" && Language.Label("Все") == "Все", "язык сохраняется");
+        Language.Select("system");
         Ok(saved.Theme == "dark" && saved.View == "tiles" && saved.Profile == "Игры" && saved.Queue("Игры").Single().Name == "VPN", "оформление, профиль и перенос сохраняются");
         var now = DateTimeOffset.UtcNow;
         saved.OfferedTag = "linux-v1.2.0"; saved.RemindAfter = now.AddDays(3);
@@ -301,6 +308,8 @@ public static class Shots
     {
         for (int i = 0; i < 5; i++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
         using var frame = w.CaptureRenderedFrame() ?? throw new Exception("Не получен кадр " + file);
+        if (w is MainWindow && Environment.GetEnvironmentVariable("STARTPACK_EXPECT_TITLE") is string expected && w.Title != expected)
+            throw new Exception($"Expected {expected}, got {w.Title}");
         frame.Save(file);
         if (w is MainWindow && !file.Contains("tiles"))
         {

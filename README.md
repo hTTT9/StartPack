@@ -11,7 +11,7 @@
 
 <p align="center">
   <strong><a href="https://github.com/hTTT9/StartPack/releases/latest">Скачать для Windows 10 и 11</a></strong> ·
-  <a href="https://github.com/hTTT9/StartPack/releases/tag/linux-v1.1.0">Linux (бета)</a> ·
+  <a href="https://github.com/hTTT9/StartPack/releases/tag/linux-v1.1.1">Linux (бета)</a> ·
   <a href="CHANGELOG.md">Что нового</a>
 </p>
 
@@ -74,25 +74,25 @@
 
 ## Linux (бета)
 
-[Выпуск для Linux](https://github.com/hTTT9/StartPack/releases/tag/linux-v1.1.0) распространяется отдельно. Скриншоты и инструкции выше относятся к Windows.
+[Выпуск для Linux](https://github.com/hTTT9/StartPack/releases/tag/linux-v1.1.1) распространяется отдельно. Скриншоты и инструкции выше относятся к Windows.
 
-В версии 1.1.0 можно выбрать цвета карточек и статусов, перетащить программы между разделами, настроить плавающую мини-панель и оверлей. Положение панели зависит от оконного менеджера. Для Happ подключение меняется в окне самого клиента.
+Старт-пак выбирает язык системы. В настройках можно выбрать русский или английский и перезапустить приложение. В версии 1.1.1 можно выбрать цвета карточек и статусов, перетащить программы между разделами, настроить плавающую мини-панель и оверлей. Положение панели зависит от оконного менеджера. Для Happ подключение меняется в окне самого клиента.
 
 [Список](docs/linux/main-light.png) · [Плитки](docs/linux/tiles-dark.png) · [Оформление](docs/linux/settings-dark.png) · [Мини-панель](docs/linux/panel-light.png)
 
 <details>
 <summary>Установка DEB, RPM или AppImage</summary>
 
-**Ubuntu, Debian, Linux Mint** — скачайте `startpack_1.1.0_amd64.deb` и откройте двойным щелчком или в терминале, в папке с файлом:
+**Ubuntu, Debian, Linux Mint** — скачайте `startpack_1.1.1_amd64.deb` и откройте двойным щелчком или в терминале, в папке с файлом:
 
 ```bash
-sudo apt install ./startpack_1.1.0_amd64.deb
+sudo apt install ./startpack_1.1.1_amd64.deb
 ```
 
-**Fedora и РЕД ОС** — скачайте `startpack-1.1.0-1.x86_64.rpm` и в терминале, в папке с файлом:
+**Fedora и РЕД ОС** — скачайте `startpack-1.1.1-1.x86_64.rpm` и в терминале, в папке с файлом:
 
 ```bash
-sudo dnf install ./startpack-1.1.0-1.x86_64.rpm
+sudo dnf install ./startpack-1.1.1-1.x86_64.rpm
 ```
 
 **Любой другой Linux** — скачайте `StartPack-x86_64.AppImage`, сделайте исполняемым и запустите:

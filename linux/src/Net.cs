@@ -75,7 +75,7 @@ public static class Net
             {
                 using var c = new TcpClient();
                 var conn = c.ConnectAsync(IPAddress.Loopback, t.ProxyPort);
-                if (await Task.WhenAny(conn, Task.Delay(3000)) != conn || !c.Connected) throw new Exception("TG WS Proxy не отвечает на 127.0.0.1:" + t.ProxyPort + " — он запущен?");
+                if (await Task.WhenAny(conn, Task.Delay(3000)) != conn || !c.Connected) throw new Exception(Language.Text("TG WS Proxy не отвечает на 127.0.0.1:", "TG WS Proxy did not respond at 127.0.0.1:") + t.ProxyPort + Language.Text(" — он запущен?", " — is it running?"));
                 sw.Restart();
             }
             if (t.Url != null)
@@ -93,7 +93,7 @@ public static class Net
         catch (Exception ex)
         {
             t.State = "fail";
-            t.Error = ex is TaskCanceledException ? "нет ответа (тайм-аут)" : ex.InnerException?.Message ?? ex.Message;
+            t.Error = ex is TaskCanceledException ? Language.Text("нет ответа (тайм-аут)", "request timed out") : ex.InnerException?.Message ?? ex.Message;
         }
         // Telegram без VPN напрямую часто заблокирован, а через TG WS Proxy работает — тогда честно «работает» без цифры
         if (t.ProxyPort > 0 && t.State == "fail" && !(t.Error ?? "").StartsWith("TG WS Proxy"))
@@ -170,9 +170,9 @@ public static class Net
     public static async Task<string> DownloadVerified(Asset a, string file, IProgress<int> progress = null)
     {
         await Download(a.Url, file, progress);
-        if (a.Sha256 == null) { File.Delete(file); throw new Exception("у файла " + a.Name + " в релизе нет контрольной суммы — ставить такой файл небезопасно"); }
+        if (a.Sha256 == null) { File.Delete(file); throw new Exception(Language.Text("у файла ", "file ") + a.Name + Language.Text(" в релизе нет контрольной суммы — ставить такой файл небезопасно", " has no release checksum. Installation blocked for safety")); }
         string got = Sha256(file);
-        if (got != a.Sha256) { File.Delete(file); throw new Exception("контрольная сумма " + a.Name + " не совпала — файл повреждён или подменён"); }
+        if (got != a.Sha256) { File.Delete(file); throw new Exception(Language.Text("контрольная сумма ", "checksum for ") + a.Name + Language.Text(" не совпала — файл повреждён или подменён", " does not match. The file may be corrupted or modified")); }
         return file;
     }
 
