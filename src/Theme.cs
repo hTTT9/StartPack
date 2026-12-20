@@ -81,6 +81,19 @@ namespace StartPack
             }
         }
 
+        public static Color Readable(int rgb, Color bg)
+        {
+            Color ink=C(rgb);
+            double b=Luminance(bg);
+            Color goal=b>.18?Color.Black:Color.White;
+            for(int i=0;i<32;i++){
+                double v=Luminance(ink);
+                if((Math.Max(v,b)+.05)/(Math.Min(v,b)+.05)>=4.5)return ink;
+                ink=Gfx.Mix(ink,goal,.12f);
+            }
+            return goal;
+        }
+
         static double Luminance(Color c)
         {
             Func<double,double> linear = v => v <= .04045 ? v / 12.92 : Math.Pow((v + .055) / 1.055, 2.4);

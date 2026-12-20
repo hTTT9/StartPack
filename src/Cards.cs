@@ -138,8 +138,10 @@ namespace StartPack
         readonly List<int> columns = new List<int>();
         int Cols { get { return Tiles ? Math.Max(1, Math.Min(4, Width / S(265))) : 1; } }
         int CardH { get { return S((Tiles ? 174 : Compact ? 54 : 74) + extra); } }
+        int runningRgb,stoppedRgb;
         public void Style(Config c)
         {
+            runningRgb=c.RunningRgb;stoppedRgb=c.StoppedRgb;
             Tiles=c.Tiles; Compact=!Tiles && c.Compact;
             textStep=Math.Min(2,Math.Max(0,c.CardText));
             extra=Math.Min(2,Math.Max(0,c.CardSize))*10;
@@ -443,14 +445,18 @@ namespace StartPack
                 states[it]=ci.Running;
                 Color cardBg = hov ? Gfx.Mix(t.Surface,t.SurfaceHover,Phase(hoverAt)) : t.Surface;
                 if(changing==it) cardBg=Gfx.Mix(cardBg,t.Accent,.16f*(1-Phase(stateAt)));
-                if (ci.Running && !ci.Off && t.Dark) cardBg = Gfx.Mix(cardBg, t.Green, 0.045f);   // работает — чуть зеленее
+                bool special=ci.Dot==t.Red || ci.Dot==t.Amber || it.Busy;
+                int custom=special?0:ci.Running?runningRgb:stoppedRgb;
+                if(custom!=0) cardBg=Gfx.Mix(cardBg,Color.FromArgb(custom),.09f);
+                else if (ci.Running && !ci.Off && t.Dark) cardBg = Gfx.Mix(cardBg, t.Green, 0.045f);   // работает — чуть зеленее
                 int rad = S(radius==0?12:radius);
                 Gfx.Fill(g, geo.Card, rad, cardBg);
                 // полоска состояния слева: цвет точки (работает, ошибка, остановлена)
-                if (ci.Running || ci.Dot == t.Red)
+                Color stateInk=custom==0?ci.Dot:Theme.Readable(custom,cardBg);
+                if (custom!=0 || ci.Running || ci.Dot == t.Red)
                 {
                     int sh = geo.Card.Height - (Compact ? S(22) : S(30));
-                    Gfx.Fill(g, new RectangleF(geo.Card.X + S(2), geo.Card.Y + (geo.Card.Height - sh) / 2f, S(2), sh), S(1), ci.Dot);
+                    Gfx.Fill(g, new RectangleF(geo.Card.X + S(2), geo.Card.Y + (geo.Card.Height - sh) / 2f, S(2), sh), S(1), stateInk);
                 }
                 if (isDragged || hov) Gfx.Stroke(g, new RectangleF(geo.Card.X + 0.5f, geo.Card.Y + 0.5f, geo.Card.Width - 1, geo.Card.Height - 1), rad,
                     isDragged ? t.Accent : t.Border, isDragged ? 1.5f * sc : 1f);
@@ -505,7 +511,7 @@ namespace StartPack
                     TextFormatFlags.EndEllipsis | (wrap ? TextFormatFlags.WordBreak : TextFormatFlags.SingleLine) | TextFormatFlags.NoPadding);
                 int ly = inline ? geo.Text.Y + (geo.Text.Height-subH)/2 : top + nameH + S(2);
                 int sx = inline ? StatusLeft : geo.Text.X;
-                Color statusColor = ci.Dot == t.Red ? t.Red : ci.Running ? t.Green : t.TextDim;
+                Color statusColor = custom!=0 ? stateInk : special ? ci.Dot : ci.Running ? t.Green : t.TextDim;
                 Gfx.Text(g, ci.Status ?? "", sf, new Rectangle(sx, ly, geo.Text.Right-sx, subH), statusColor,
                     TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
                 if (it.Busy && ci.Progress<0)

@@ -436,7 +436,10 @@ namespace StartPack
             if(it.Busy)return Task.FromResult(0);
             using(var f=new StrategyForm(it,PauseVpnsForTest,ResumeVpns,SaveCfg,
                 active=>{it.Busy=active;if(active)MarkExpected(it,true);RefreshState();}))
+            {
+                f.Reconnected=ConnectedNow;
                 f.ShowDialog(this);
+            }
             RefreshState();
             return Task.FromResult(0);
         }
@@ -460,8 +463,13 @@ namespace StartPack
             var paused = new List<Item>();
             foreach (Item v in on)
             {
-                await VpnDisconnect(v);
+                await VpnDisconnect(v,false);
                 if (!await ConnectedNow(v)) paused.Add(v);
+                else {
+                    await ResumeVpns(paused);
+                    Status("Не удалось отключить "+v.Name+". Проверка отменена.");
+                    return null;
+                }
             }
             if (paused.Count > 0) Journal.Write("zapret", "на время теста отключены: " + string.Join(", ", paused.Select(v => v.Name)));
             return paused;
@@ -469,12 +477,13 @@ namespace StartPack
 
         async Task ResumeVpns(List<Item> paused)
         {
+            var failed=new List<string>();
             foreach (Item v in paused)
             {
                 if (!Core.IsRunning(v, Core.RunningNames())) continue;   // закрыли сами — не открываем
-                await VpnConnect(v);
+                if(!await ConnectedNow(v) && !await VpnConnect(v))failed.Add(v.Name);
             }
-            if (paused.Count > 0) Status("Тест закончен, VPN подключён обратно: " + string.Join(", ", paused.Select(v => v.Name)) + ".");
+            if(failed.Count>0)Status("Проверьте подключение VPN: "+string.Join(", ",failed)+".");
         }
 
         // ---------------------------------------------------------------- проверка связи

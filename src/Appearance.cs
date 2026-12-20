@@ -83,6 +83,38 @@ namespace StartPack
             clear.Click+=delegate {cfg.BackgroundRgb=0;update();};
             backgrounds.Controls.Add(clear);
             page.Controls.Add(backgrounds);
+            var states=new FlowLayoutPanel {AutoSize=true,WrapContents=false,Margin=new Padding(0,0,0,S(14))};
+            var labelStates=Lbl("Статусы","");
+            labelStates.AutoSize=false;labelStates.Size=new Size(S(116),S(32));labelStates.TextAlign=ContentAlignment.MiddleLeft;
+            states.Controls.Add(labelStates);
+            bool sampleRunning=true;
+            foreach(bool on in new[]{true,false}){
+                bool active=on;
+                var chip=new Button{FlatStyle=FlatStyle.Flat,UseVisualStyleBackColor=false,Size=new Size(S(31),S(31)),
+                    Margin=new Padding(0,0,S(4),0),AccessibleName=active?"Цвет запущенных":"Цвет остановленных"};
+                chip.FlatAppearance.BorderSize=0;
+                var name=new FlatBtn(active?"Запущены":"Остановлены",BtnKind.Secondary,null){Compact=true};
+                name.Fit();name.Width=S(134);name.Margin=new Padding(0,0,S(8),0);
+                Action repaint=delegate{
+                    int rgb=active?cfg.RunningRgb:cfg.StoppedRgb;
+                    chip.BackColor=rgb==0?(active?Theme.Current.Green:Theme.Current.TextDim):Color.FromArgb(rgb);
+                };
+                refresh.Add(repaint);repaint();
+                EventHandler pickState=delegate{
+                    using(var dialog=new ColorDialog{FullOpen=true,Color=chip.BackColor})
+                        if(dialog.ShowDialog(this)==DialogResult.OK){
+                            if(active)cfg.RunningRgb=dialog.Color.ToArgb();else cfg.StoppedRgb=dialog.Color.ToArgb();
+                            sampleRunning=active;update();
+                        }
+                };
+                chip.Click+=pickState;name.Click+=pickState;states.Controls.Add(chip);states.Controls.Add(name);
+            }
+            var resetStates=new FlatBtn("Сброс",BtnKind.Secondary,null){Compact=true,Margin=Padding.Empty};
+            resetStates.Fit();resetStates.Width=S(67);
+            resetStates.Click+=delegate{cfg.RunningRgb=cfg.StoppedRgb=0;update();};
+            states.Controls.Add(resetStates);page.Controls.Add(states);
+            preview.Describe=x=>new CardInfo{Status=sampleRunning?"Работает":"Не запущена",Action=sampleRunning?"Закрыть":"Запустить",
+                Running=sampleRunning,Dot=sampleRunning?Theme.Current.Green:Theme.Current.TextDim};
             row("Мини-панель",new[]{"Выкл","Плавающая","На панели задач"},
                 ()=>!cfg.QuickPanel?0:cfg.QuickDock?2:1,i=>{cfg.QuickPanel=i!=0; cfg.QuickDock=i==2;});
             var choose=new FlatBtn("Настроить",BtnKind.Secondary,null){Compact=true};
@@ -102,6 +134,7 @@ namespace StartPack
             var reset=new FlatBtn("Вернуть стандартное оформление",BtnKind.Secondary,Glyph.Reset){Compact=true};reset.Fit();
             reset.Click+=delegate {
                 cfg.Compact=true; cfg.Tiles=cfg.ReduceMotion=cfg.HideNetwork=false;
+                cfg.RunningRgb=cfg.StoppedRgb=0;sampleRunning=true;cfg.QuickHidden=null;
                 cfg.CardSize=cfg.CardText=cfg.Corners=cfg.AccentRgb=cfg.BackgroundRgb=0; cfg.QuickPanel=cfg.QuickDock=false; cfg.QuickButtons=0; QuickOptions.Reset(cfg);
                 Theme.AccentRgb=0;
                 SetTheme("dark");update();

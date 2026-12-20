@@ -75,6 +75,12 @@ namespace StartPack
             }
             arrange();
             Put(new Label{Text="Перетащите строку за ⠿ или удерживайте Ctrl и тяните кнопку на самой панели.",ForeColor=Theme.Current.TextDim},22,338,244,72);
+            var links=Put(new FlatBtn("Состав меню VPN и zapret…",BtnKind.Secondary,null){Compact=true},22,410,262,36);
+            string[] hidden=c.QuickHidden;
+            links.Click+=delegate {
+                using(var f=new ConnectionOptions(c,hidden))
+                    if(f.ShowDialog(this)==DialogResult.OK)hidden=f.HiddenIds;
+            };
             var screens=Screen.AllScreens;
             var monitor=Put(new ComboBox{FlatStyle=FlatStyle.Flat,BackColor=Theme.Current.Surface,ForeColor=ForeColor,DropDownStyle=ComboBoxStyle.DropDownList,AccessibleName="Монитор"},290,54,304,30);
             monitor.Items.Add("Основной монитор");
@@ -106,7 +112,7 @@ namespace StartPack
             Action<Config> apply=target=>{
                 target.QuickOrder=(int[])order.Clone();
                 target.QuickDock=c.QuickDock;
-                target.QuickButtons=mask;
+                target.QuickButtons=mask;target.QuickHidden=hidden;
                 target.QuickScreen=monitor.SelectedIndex==0?null:screens[monitor.SelectedIndex-1].DeviceName;
                 target.QuickAnchor=anchor.SelectedIndex;
                 target.QuickX=(int)x.Value;target.QuickY=(int)y.Value;

@@ -75,6 +75,7 @@ namespace StartPack
 
             foreach (Item it in cfg.Items) Core.AdoptNewestZapret(it);
             Theme.BackgroundRgb = cfg.BackgroundRgb; Theme.AccentRgb = cfg.AccentRgb; Theme.Motion = !cfg.ReduceMotion; Theme.Apply(cfg.Theme);
+            BackColor=Theme.Current.Bg;
             BuildUi();
             ApplyTray();
             RefreshState();

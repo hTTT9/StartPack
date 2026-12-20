@@ -173,7 +173,7 @@ namespace StartPack
             return await ConnectedNow(it);
         }
 
-        async Task VpnDisconnect(Item it)
+        async Task VpnDisconnect(Item it, bool resumeZapret=true)
         {
             it.Busy = true;
             SetMsg(it, "отключаю…", false);
@@ -205,7 +205,7 @@ namespace StartPack
             SetMsg(it, off ? null : "не отключился" + (err != null ? ": " + err : ""), !off);
             Journal.Write(it.Special, off ? "отключён" : "не отключился" + (err != null ? ": " + err : ""));
             RefreshState();
-            if (off) await ResumeZapretAfterVpn();
+            if (off && resumeZapret) await ResumeZapretAfterVpn();
         }
 
         string ServerNote(Item it)

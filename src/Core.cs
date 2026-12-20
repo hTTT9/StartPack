@@ -179,6 +179,9 @@ namespace StartPack
         public int BackgroundRgb { get; set; }
         public bool QuickPanel { get; set; }
         public bool QuickDock { get; set; }
+        public int RunningRgb { get; set; }
+        public int StoppedRgb { get; set; }
+        public string[] QuickHidden { get; set; }
         public int QuickButtons { get; set; }
         public int[] QuickOrder { get; set; }
         public string QuickScreen { get; set; }

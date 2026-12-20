@@ -19,6 +19,13 @@ namespace StartPack
         static readonly string[] Urls={"https://www.youtube.com/generate_204","https://discord.com/api/v10/gateway","https://apresolve.spotify.com/?type=accesspoint","https://web.telegram.org/"};
         readonly Item item;
         readonly Func<Task<List<Item>>> pause;
+        internal Func<Item,Task<bool>> Reconnected;
+        async Task CheckPaused(List<Item> paused)
+        {
+            if(paused==null || Reconnected==null)return;
+            foreach(var client in paused)
+                if(await Reconnected(client))throw new IOException(client.Name+" снова подключён. Тест остановлен, чтобы VPN не исказил результаты.");
+        }
         readonly Func<List<Item>,Task> resume;
         readonly Action save;
         readonly Action<bool> busy;
@@ -200,14 +207,14 @@ namespace StartPack
             bool opened=false,committed=false,success=false;
             try{
                 if(!demo){
-                    if(!applying){
-                        paused=await pause();
-                        if(paused==null)throw new OperationCanceledException();
-                    }
                     token.ThrowIfCancellationRequested();
                     status.Text="Подтвердите запуск помощника в окне Windows.";
                     session=new StrategySession();
                     await session.Open(item);opened=true;token.ThrowIfCancellationRequested();
+                    if(!applying){
+                        paused=await pause();
+                        if(paused==null)throw new OperationCanceledException();
+                    }
                 }
                 if(applying){
                     status.Text="Запускаем "+ZapretCtl.Pretty(best)+"…";
@@ -230,11 +237,11 @@ namespace StartPack
                         cells[5].Value="Проверяем…";
                         status.Text="Проверка "+(i+1)+" из "+plan.Count+" · "+ZapretCtl.Pretty(result.File);
                         Note(status.Text);
-                        if(!demo)await session.Send(result.File);
+                        if(!demo){await CheckPaused(paused);await session.Send(result.File);await CheckPaused(paused);}
                         token.ThrowIfCancellationRequested();
                         await Task.WhenAll(selected.Select(s=>Probe(result,s,i,token)));
                         token.ThrowIfCancellationRequested();
-                        if(!demo)await session.Send("verify");
+                        if(!demo){await CheckPaused(paused);await session.Send("verify");}
                         foreach(int j in selected){
                             int ms=result.Time[j];
                             cells[j+1].Value=ms>=0?ms+" мс":"Нет ответа";

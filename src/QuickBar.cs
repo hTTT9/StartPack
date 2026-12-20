@@ -37,19 +37,7 @@ namespace StartPack
                         if (it == null) { Status("Добавьте Spotify и установите фикс на его карточке."); return; }
                         if (!it.Busy && it.HostsState != "checking" && it.HostsState != "fixing") await CheckHosts(it,true);
                     },
-                    delegate {
-                        var menu = Menus.New();
-                        foreach (var item in cfg.Items.Where(VpnCtl.IsVpn))
-                        {
-                            var v=item;
-                            bool active=VpnCtl.IsConnected(v,vpn);
-                            Menus.Add(menu.Items,(active?"Отключить ":"Подключить ")+v.Name,Glyph.Link,
-                                async delegate { ShowFromTray(); if (!v.Busy) await OnChip(v,active?"disconnect":"connect"); });
-                        }
-                        if(menu.Items.Count==0) { menu.Dispose(); ShowFromTray(); Status("Добавьте VPN в список программ."); return; }
-                        menu.Closed+=delegate { BeginInvoke(new Action(menu.Dispose)); };
-                        menu.Show(Cursor.Position);
-                    },
+                    ShowQuickConnections,
                     delegate { ShowFromTray(); OpenSettings(true); }
                 }, delegate {
                     cfg.QuickPanel = false;
@@ -66,7 +54,7 @@ namespace StartPack
     sealed class QuickBar : Form
     {
         public static readonly string[] Labels={"Открыть Старт-пак","Запустить всё по профилю","Показать или скрыть оверлей",
-            "Проверить связь","Проверить hosts Spotify","Управление VPN","Открыть оформление"};
+            "Проверить связь","Проверить hosts Spotify","VPN и zapret","Открыть оформление"};
         static readonly string[] Symbols={"\uE80F",Glyph.Play,"\uE7F4",Glyph.Globe,Glyph.Search,Glyph.Shield,Glyph.Settings};
         public static int Mask(Config cfg)
         {
