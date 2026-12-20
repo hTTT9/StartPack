@@ -147,7 +147,7 @@ namespace StartPack
                     visit = x => { if (!x.Visible) return; controls.Add(x); foreach(Control child in x.Controls) visit(child); };
                     visit(f);
                     foreach (string title in new[]{"Плитки","Выше","Крупный","Круглые","Выкл"})
-                        controls.OfType<FlatBtn>().Single(x=>x.Text==title).PerformClick();
+                        controls.OfType<FlatBtn>().Single(x=>x.Text==title && (title!="Выкл" || x.Parent.AccessibleName=="Анимации")).PerformClick();
                     controls.OfType<Button>().ElementAt(2).PerformClick();
                     Core.ExportTo(sample,file);
                     Config read = Core.FromFile(file);

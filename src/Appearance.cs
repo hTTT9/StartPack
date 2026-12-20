@@ -25,7 +25,7 @@ namespace StartPack
                 try { Core.Save(cfg); } catch(Exception ex) { Dlg.Info(this,"Не удалось сохранить",ex.Message); }
             };
             Action<string,string[],Func<int>,Action<int>> row = (title,names,read,write) => {
-                var line=new FlowLayoutPanel { AutoSize=true, WrapContents=false, Margin=new Padding(0,0,0,S(14)) };
+                var line=new FlowLayoutPanel { AccessibleName=title, AutoSize=true, WrapContents=false, Margin=new Padding(0,0,0,S(14)) };
                 var label=Lbl(title,"");
                 label.AutoSize=false; label.Size=new Size(S(116),S(32)); label.TextAlign=ContentAlignment.MiddleLeft;
                 line.Controls.Add(label);
