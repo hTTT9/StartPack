@@ -29,6 +29,16 @@ namespace StartPack
         {
             new NewsRelease
             {
+                Version = "4.0.0",
+                Items =
+                {
+                    new NewsItem {Title="SpotifyHostsFix в комплекте", Short="Нажмите «Установить фикс» на карточке Spotify. Для изменения hosts отдельно выберите «Починить hosts»."},
+                    new NewsItem {Title="Цвет фона", Short="В оформлении можно выбрать оттенок фона отдельно от кнопок. Яркость подстроится под тему."},
+                    new NewsItem {Title="Мини-панель", Short="Включите её в оформлении, чтобы открывать Старт-пак, запускать программы и переключать оверлей поверх других окон."}
+                }
+            },
+            new NewsRelease
+            {
                 Version = "3.9.5",
                 Items =
                 {

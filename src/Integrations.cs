@@ -172,12 +172,44 @@ namespace StartPack
     public static class HostsFix
     {
         public const string Script = "Spotify-Hosts-Update.ps1";
+
+        static string BundledDir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StartPack", "SpotifyHostsFix"); } }
+
+        static byte[] Payload()
+        {
+            using (var stream = typeof(HostsFix).Assembly.GetManifestResourceStream("StartPack.HostsFix"))
+            using (var buffer = new MemoryStream())
+            {
+                if (stream == null) throw new IOException("В сборке отсутствует SpotifyHostsFix.");
+                stream.CopyTo(buffer);
+                return buffer.ToArray();
+            }
+        }
+
+        public static string InstallBundled()
+        {
+            string dir = BundledDir;
+            Directory.CreateDirectory(dir);
+            string file = Path.Combine(dir, Script);
+            if (Valid(dir)) return dir;
+            string temp = file + "." + Guid.NewGuid().ToString("N");
+            try
+            {
+                File.WriteAllBytes(temp, Payload());
+                if (File.Exists(file)) File.Replace(temp, file, file + "." + Guid.NewGuid().ToString("N") + ".bak");
+                else File.Move(temp, file);
+            }
+            finally { if (File.Exists(temp)) File.Delete(temp); }
+            if (!Valid(dir)) throw new IOException("Не удалось проверить установленный скрипт.");
+            return dir;
+        }
         public const string TaskName = "Spotify Hosts Auto-Update";
         const string BlockBegin = "# >>> spotify-hosts-auto BEGIN";
         const string BlockEnd = "# <<< spotify-hosts-auto END";
 
         public static string Find()
         {
+            if (Valid(BundledDir)) return BundledDir;
             foreach (string root in Detect.Roots)
             {
                 try
@@ -195,7 +227,12 @@ namespace StartPack
         public static bool Valid(string dir)
         {
             if (string.IsNullOrEmpty(dir)) return false;
-            try { return File.Exists(Path.Combine(Core.Expand(dir), Script)); } catch { return false; }
+            try
+            {
+                string file = Path.GetFullPath(Path.Combine(Core.Expand(dir), Script));
+                return File.Exists(file) && (!file.Equals(Path.Combine(BundledDir, Script), StringComparison.OrdinalIgnoreCase)
+                    || File.ReadAllBytes(file).SequenceEqual(Payload()));
+            } catch { return false; }
         }
 
         static string HostsPath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"drivers\etc\hosts"); } }
@@ -244,6 +281,7 @@ namespace StartPack
                 r.CurrentIp = current.FirstOrDefault() ?? "";
                 try
                 {
+                    if (!Valid(dir)) throw new IOException("Проверьте установку SpotifyHostsFix.");
                     string ps1 = Path.Combine(Core.Expand(dir), Script);
                     var psi = new ProcessStartInfo("powershell.exe",
                         "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + ps1 + "\" -ProbeOnly -NoPause")
@@ -285,6 +323,7 @@ namespace StartPack
         public static async Task<FixResult> RunElevated(string dir, string args)
         {
             string d = Core.Expand(dir);
+            if (!Valid(dir)) throw new IOException("Проверьте установку SpotifyHostsFix.");
             string ps1 = Path.Combine(d, Script);
             DateTime start = DateTime.Now.AddSeconds(-2);
             var psi = new ProcessStartInfo("powershell.exe",

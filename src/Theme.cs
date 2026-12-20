@@ -48,7 +48,7 @@ namespace StartPack
             };
         }
 
-        public static int AccentRgb;
+        public static int AccentRgb, BackgroundRgb;
         public static bool Motion = true;
 
         public static void Apply(string mode)
@@ -56,6 +56,18 @@ namespace StartPack
             Mode = mode == "light" || mode == "system" ? mode : "dark";
             bool dark = Mode == "light" ? false : Mode == "system" ? SystemIsDark() : true;
             Current = dark ? MakeDark() : MakeLight();
+            if (BackgroundRgb != 0)
+            {
+                Color bg = C(BackgroundRgb);
+                Color target = dark ? Color.Black : Color.White;
+                while (dark ? Luminance(bg) > .035 : Luminance(bg) < .78)
+                    bg = Gfx.Mix(bg, target, .06f);
+                Current.Bg = bg;
+                Current.Surface = Gfx.Mix(bg, dark ? Color.White : Color.Black, dark ? .065f : .045f);
+                Current.SurfaceHover = Gfx.Mix(Current.Surface, dark ? Color.White : Color.Black, .06f);
+                Current.SurfaceAlt = Gfx.Mix(Current.Surface, dark ? Color.White : Color.Black, .09f);
+                Current.Border = Gfx.Mix(Current.Surface, dark ? Color.White : Color.Black, .13f);
+            }
             if (AccentRgb != 0)
             {
                 Color a = Color.FromArgb(AccentRgb);

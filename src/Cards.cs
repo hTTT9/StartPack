@@ -228,6 +228,7 @@ namespace StartPack
         static string QuickLabel(KeyValuePair<string,string> c, bool shortText)
         {
             if(c.Key=="vpnserver") return "Сервер";
+            if(shortText && c.Key=="hostspath") return "Установить";
             if(shortText && c.Key=="checkhosts") return "Проверить";
             if(shortText && c.Key=="fixhosts") return "Починить";
             return c.Value;
@@ -639,7 +640,7 @@ namespace StartPack
             if (part != null && part.StartsWith("section:"))
                 return "Нажмите для настройки порядка, цвета и значка.\nПорядок разделов — это и порядок «Запустить всё».";
             if (it == null) return null;
-            if (part=="chip:hostspath") return "Не найден Spotify-Hosts-Update.ps1. Выберите файл из доверенной папки SpotifyHostsFix.";
+            if (part=="chip:hostspath") return "Установить SpotifyHostsFix из Старт-пака. Файл hosts останется без изменений.";
             if (part=="chip:checkhosts") return "Проверить hosts для Spotify";
             if (part=="chip:fixhosts") return "Починить hosts. Потребуются права администратора. Открытый Spotify перезапустится.";
             if (part=="chip:vpnserver") return "Выбрать сервер VPN";

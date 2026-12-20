@@ -15,13 +15,14 @@ namespace StartPack
 
         void ApplyLook()
         {
-            Theme.AccentRgb = cfg.AccentRgb;
+            Theme.BackgroundRgb = cfg.BackgroundRgb; Theme.AccentRgb = cfg.AccentRgb;
             Theme.Motion = !cfg.ReduceMotion;
             Theme.Apply(cfg.Theme);
             cards.Style(cfg);
             MarkCompactBtn();
             LayoutBar();
             ApplyTheme();
+            ApplyQuickPanel();
         }
 
         void ShowViewMenu()

@@ -15,7 +15,7 @@ namespace StartPack
             var sample=IconLoader.App(S(48)); preview.IconOf = x => sample; preview.Disposed+=delegate { if(sample!=null) sample.Dispose(); };
             var refresh = new List<Action>();
             Action update = delegate {
-                Theme.AccentRgb=cfg.AccentRgb;
+                Theme.BackgroundRgb=cfg.BackgroundRgb; Theme.AccentRgb=cfg.AccentRgb;
                 Theme.Motion=!cfg.ReduceMotion;
                 Theme.Apply(cfg.Theme);
                 Restyle(this);
@@ -62,12 +62,33 @@ namespace StartPack
                 if(d.ShowDialog(this)==DialogResult.OK){cfg.AccentRgb=d.Color.ToArgb();update();}};
             palette.Controls.Add(pick);
             page.Controls.Add(palette);
+            var backgrounds = new FlowLayoutPanel {AutoSize=true, WrapContents=false, Margin=new Padding(0,S(5),0,S(6))};
+            var bgLabel=Lbl("Фон","");
+            bgLabel.AutoSize=false; bgLabel.Size=new Size(S(116),S(32)); bgLabel.TextAlign=ContentAlignment.MiddleLeft;
+            backgrounds.Controls.Add(bgLabel);
+            foreach(int rgb in new[]{0x243349,0x203D36,0x392C50,0x47372D,0x472B39})
+            {
+                Color color=Color.FromArgb(rgb | unchecked((int)0xff000000));
+                var swatch=new Button {Size=new Size(S(30),S(30)),FlatStyle=FlatStyle.Flat,BackColor=color,UseVisualStyleBackColor=false,Margin=new Padding(0,0,S(8),0),AccessibleName="Фон "+color.Name};
+                swatch.FlatAppearance.BorderSize=0;
+                swatch.Click+=delegate {cfg.BackgroundRgb=color.ToArgb();update();};
+                backgrounds.Controls.Add(swatch);
+            }
+            var custom=new FlatBtn("Свой цвет…",BtnKind.Secondary,null){Compact=true};custom.Fit();
+            custom.Click+=delegate {using(var d=new ColorDialog{Color=Theme.Current.Bg,FullOpen=true})
+                if(d.ShowDialog(this)==DialogResult.OK){cfg.BackgroundRgb=d.Color.ToArgb();update();}};
+            backgrounds.Controls.Add(custom);
+            var clear=new FlatBtn("Сброс",BtnKind.Secondary,null){Compact=true};clear.Fit();
+            clear.Click+=delegate {cfg.BackgroundRgb=0;update();};
+            backgrounds.Controls.Add(clear);
+            page.Controls.Add(backgrounds);
+            row("Мини-панель",new[]{"Выкл","Вкл"},()=>cfg.QuickPanel?1:0,i=>cfg.QuickPanel=i==1);
             preview.Style(cfg);
             page.Controls.Add(preview);
             var reset=new FlatBtn("Вернуть стандартное оформление",BtnKind.Secondary,Glyph.Reset){Compact=true};reset.Fit();
             reset.Click+=delegate {
                 cfg.Compact=true; cfg.Tiles=cfg.ReduceMotion=cfg.HideNetwork=false;
-                cfg.CardSize=cfg.CardText=cfg.Corners=cfg.AccentRgb=0;
+                cfg.CardSize=cfg.CardText=cfg.Corners=cfg.AccentRgb=cfg.BackgroundRgb=0; cfg.QuickPanel=false;
                 Theme.AccentRgb=0;
                 SetTheme("dark");update();
             };

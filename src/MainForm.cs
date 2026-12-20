@@ -74,11 +74,13 @@ namespace StartPack
             KeyDown += (s, e) => { if (e.KeyCode == Keys.F1) { ShowHelp(); e.Handled = true; } };
 
             foreach (Item it in cfg.Items) Core.AdoptNewestZapret(it);
-            Theme.AccentRgb = cfg.AccentRgb; Theme.Motion = !cfg.ReduceMotion; Theme.Apply(cfg.Theme);
+            Theme.BackgroundRgb = cfg.BackgroundRgb; Theme.AccentRgb = cfg.AccentRgb; Theme.Motion = !cfg.ReduceMotion; Theme.Apply(cfg.Theme);
             BuildUi();
             ApplyTray();
             RefreshState();
             ApplyOverlay();
+            ApplyQuickPanel();
+            FormClosed += delegate { if (quickBar != null) quickBar.Dispose(); };
             StartBackgroundUpdates();
 
             timer = new System.Windows.Forms.Timer { Interval = 2000 };
@@ -619,7 +621,7 @@ namespace StartPack
             }
 
             else if (it.Special == "spotify" && !it.Busy)
-                ci.Chips.Add(new KeyValuePair<string, string>("hostspath", "Указать фикс"));
+                ci.Chips.Add(new KeyValuePair<string, string>("hostspath", "Установить фикс"));
 
             if (downloads.ContainsKey(it)) ci.Chips.Add(new KeyValuePair<string, string>("cancel", "Отменить"));
             if (it.Watch) detail.Add("автоперезапуск");
@@ -721,7 +723,11 @@ namespace StartPack
                         async delegate { await ToggleHostsTask(it, !task); });
                     Menus.Add(m.Items, "Открыть папку SpotifyHostsFix", Glyph.Folder, delegate { try { Core.ShellOpen(Core.Expand(it.HostsFixDir)); } catch { } });
                 }
-                else Menus.Add(m.Items, "Указать папку SpotifyHostsFix", Glyph.Folder, delegate { EditItem(it); });
+                else
+                {
+                    Menus.Add(m.Items, "Установить SpotifyHostsFix", Glyph.Download, async delegate { await OnChip(it, "hostspath"); });
+                    Menus.Add(m.Items, "Указать папку SpotifyHostsFix", Glyph.Folder, delegate { EditItem(it); });
+                }
             }
 
             string kindOf = Installers.KindOf(it);
