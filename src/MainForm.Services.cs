@@ -342,6 +342,7 @@ namespace StartPack
         // Раз в 2 секунды: VPN включили не из Старт-пака, а zapret работает — предупредить (один раз).
         void WatchVpnConflict()
         {
+            if(Program.Preview)return;
             bool both = Core.ZapretRunning() && AnyVpnConnected() && ZapretItem() != null;
             if (!both) { conflictNotified = false; return; }
             if (conflictNotified || testLog != null) return;
@@ -430,39 +431,14 @@ namespace StartPack
             cards.Invalidate();
         }
 
-        async Task ZapretTest(Item it)
+        Task ZapretTest(Item it)
         {
-            string ps1 = ZapretCtl.TestScript(it);
-            if (ps1 == null || !File.Exists(ps1)) { Dlg.Info(this, "Теста нет", "В этой версии zapret нет utils\\test zapret.ps1."); return; }
-            if (!Ask("Подобрать стратегию?", "Откроется тест zapret: он по очереди пробует стратегии и проверяет Discord, YouTube и другие сайты. Это займёт несколько минут, zapret на это время перезапускается.\n\nВ окне теста выберите «1» (обычный тест) и «0» (все стратегии). Когда тест закончится, Старт-пак предложит лучшую.", "Начать тест", "Отмена")) return;
-            // Через VPN тест врёт: сайты открываются и без zapret. Предложить отключить VPN на время теста.
-            List<Item> paused = await PauseVpnsForTest();
-            if (paused == null) return;
-            DateTime since = DateTime.Now;
-            Process p = null;
-            bool denied = false;
-            try { MarkExpected(it, true); p = ZapretCtl.StartTest(it); }
-            catch (Win32Exception) { denied = true; }
-            if (denied) { Status("Отменено — для теста нужны права администратора."); await ResumeVpns(paused); return; }
-            Journal.Write("zapret", "запущен тест стратегий" + (paused.Count > 0 ? " (VPN на время теста отключены)" : ""));
-            it.Busy = true;
-            SetMsg(it, "идёт тест стратегий…", false);
-            if (p != null) using (p) await Task.Run(() => p.WaitForExit());
-            it.Busy = false;
-            SetMsg(it, null, false);
-            await ResumeVpns(paused);
-            if (StrategyQuality.ImportTest(it)) SaveCfg();
-            string summary;
-            string best = ZapretCtl.BestFromResults(it, since, out summary);
-            if (best == null) { Status("Тест закрыт без результата."); Journal.Write("zapret", "тест без результата"); return; }
-            Journal.Write("zapret", "тест: лучшая — " + summary);
-            if (best.Equals(ZapretCtl.Current(it), StringComparison.OrdinalIgnoreCase))
-            {
-                Dlg.Info(this, "Стратегия уже лучшая", "По тесту лучшая — «" + ZapretCtl.Pretty(best) + "», она у вас и так выбрана.");
-                return;
-            }
-            if (Ask("Лучшая стратегия — «" + ZapretCtl.Pretty(best) + "»", summary + ".\n\nПереключиться на неё?", "Переключить", "Оставить как есть"))
-                await ZapretSwitch(it, best);
+            if(it.Busy)return Task.FromResult(0);
+            using(var f=new StrategyForm(it,PauseVpnsForTest,ResumeVpns,SaveCfg,
+                active=>{it.Busy=active;if(active)MarkExpected(it,true);RefreshState();}))
+                f.ShowDialog(this);
+            RefreshState();
+            return Task.FromResult(0);
         }
 
         // Подключённые VPN. null — человек отменил тест.

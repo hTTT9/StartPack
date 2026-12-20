@@ -615,17 +615,6 @@ namespace StartPack
             return d == null ? null : Path.Combine(d, "utils", "test zapret.ps1");
         }
 
-        // Встроенный тест zapret: открывается в своём окне (там нужно выбрать вариант), Windows спросит права.
-        public static Process StartTest(Item it)
-        {
-            string ps1 = TestScript(it);
-            var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + ps1 + "\"")
-            {
-                UseShellExecute = true, Verb = "runas", WorkingDirectory = Path.GetDirectoryName(ps1)
-            };
-            return Process.Start(psi);
-        }
-
         // Лучшая стратегия по самому свежему файлу результатов теста (после указанного времени).
         public static string BestFromResults(Item it, DateTime since, out string summary)
         {

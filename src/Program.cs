@@ -25,6 +25,11 @@ namespace StartPack
         [STAThread]
         static void Main(string[] args)
         {
+            if(args.Length==2 && args[0]=="/strategy-worker")
+            {
+                try { StrategySession.Worker(args[1]); } catch(Exception e) { Journal.Write("zapret",e.Message); }
+                return;
+            }
             bool autorun = args.Any(a => a.Equals("/autorun", StringComparison.OrdinalIgnoreCase));
             // /exit — попросить работающий Старт-пак выйти (нужно установщику, чтобы заменить файл)
             if (args.Any(a => a.Equals("/exit", StringComparison.OrdinalIgnoreCase)))

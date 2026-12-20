@@ -1062,6 +1062,11 @@ namespace StartPack
                 if (missing.Count > 0) Status("Не установлены: " + string.Join(", ", missing) + " — кнопка «Установить» на карточке или «С сайта» в «⋯».");
             }
             if (SelfUpdate.JustUpdated) Status("Старт-пак обновлён до " + Core.Version + " — список программ и настройки на месте.");
+            if (Program.Preview && Environment.GetCommandLineArgs().Any(a => a.Equals("/strategy-demo", StringComparison.OrdinalIgnoreCase)))
+            {
+                var demoItem=cfg.Items.FirstOrDefault(i=>i.UpdateKind=="zapret");
+                if(demoItem!=null)await ZapretTest(demoItem);
+            }
             if (Program.Preview && Environment.GetCommandLineArgs().Any(a => a.Equals("/offer", StringComparison.OrdinalIgnoreCase)))
                 ShowOffer(Core.Version, WhatsNew.FromJson(WhatsNew.ToJson(), Core.Version));
             else MaybeShowWhatsNew();
