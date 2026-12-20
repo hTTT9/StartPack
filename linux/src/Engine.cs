@@ -53,13 +53,13 @@ public class Engine
     void Changed_() => Changed?.Invoke();
     void Say(string s) { Status?.Invoke(s); }
 
-    public void Refresh()
+    public void Refresh(bool notify = true)
     {
         Procs = Sys.Processes();
         bool any = false;
         foreach (Item it in Cfg.Items) if (string.IsNullOrEmpty(it.Command) || !Catalog.Exists(it)) any |= Catalog.Refresh(it);
         if (any) Save();
-        Changed_();
+        if (notify || any) Changed_();
     }
 
     public bool IsRunning(Item it) => it.Kind switch
@@ -112,15 +112,15 @@ public class Engine
             Sys.Launch(Sys.Which(it.Command) ?? it.Command, Sys.SplitArgs(it.Args));
     }
 
-    public async Task RunAll()
+    public async Task RunAll(string section = null)
     {
         int started = 0, already = 0, errors = 0;
         Item skipped = null;
-        bool vpnComing = Cfg.PauseZapretForVpn && Cfg.Items.Any(v => v.Enabled && v.IsVpn && v.AutoConnect && Catalog.Exists(v));
+        var queue = Cfg.Queue(section);
+        bool vpnComing = Cfg.PauseZapretForVpn && queue.Any(v => v.Enabled && v.IsVpn && v.AutoConnect && Catalog.Exists(v));
         Log.Write("запуск", "«Запустить всё»");
-        foreach (Item it in Cfg.Items.ToList())
+        foreach (Item it in queue)
         {
-            if (!it.Enabled) continue;
             if (vpnComing && it.Kind == "zapret" && !Zapret.Running())
             {
                 // вместе с VPN zapret ломает Discord и YouTube — его место займёт VPN

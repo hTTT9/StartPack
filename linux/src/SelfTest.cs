@@ -7,6 +7,8 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.VisualTree;
 using Avalonia.Threading;
 
 namespace StartPack.Linux;
@@ -69,6 +71,27 @@ public static class SelfTest
         Store.Save(c);
         Config back = Store.Load();
         Ok(back.Items.Count == c.Items.Count && back.Items.Last().Args == "30", "список сохраняется и читается обратно");
+
+        Ok(c.Theme == "system" && c.View == "compact", "новый профиль следует системе, список компактный");
+        var light = Avalonia.Platform.PlatformThemeVariant.Light;
+        var dark = Avalonia.Platform.PlatformThemeVariant.Dark;
+        Ok(!Pal.UseDark("system", null) && !Pal.UseDark("system", light) && Pal.UseDark("system", dark), "системная тема и светлый резерв");
+        Ok(Pal.UseDark("dark", light) && !Pal.UseDark("light", dark), "явный выбор важнее системы");
+        var cfg = new Config { Items = new() { new Item { Name = "Первая" }, new Item { Name = "Вторая" }, new Item { Name = "VPN", Kind = "warp" } } };
+        cfg.ChooseProfile("Игры"); cfg.Items[1].Enabled = false;
+        cfg.ChooseProfile("Все");
+        Ok(cfg.Queue().Count == 3, "переключение профилей");
+        cfg.ChooseProfile("Игры");
+        cfg.Grouping = "custom"; cfg.Sections.Insert(0, "Игры");
+        cfg.MoveItem(cfg.Items[2], "Игры"); cfg.Folded.Add("Игры");
+        Ok(cfg.Queue().Select(i => i.Name).SequenceEqual(new[] { "VPN", "Первая" }) && cfg.Queue("Игры").Count == 1, "порядок запуска, разделы и сворачивание");
+        cfg.Theme = "dark"; cfg.View = "tiles"; Store.Save(cfg);
+        var saved = Store.Load();
+        Ok(saved.Theme == "dark" && saved.View == "tiles" && saved.Profile == "Игры" && saved.Queue("Игры").Single().Name == "VPN", "оформление, профиль и перенос сохраняются");
+        var now = DateTimeOffset.UtcNow;
+        saved.OfferedTag = "linux-v1.2.0"; saved.RemindAfter = now.AddDays(3);
+        Ok(!saved.OfferDue("linux-v1.2.0", now) && saved.OfferDue("linux-v1.3.0", now) && saved.OfferDue("linux-v1.2.0", now.AddDays(3)), "повторное напоминание и новая версия");
+        Store.Save(back);
 
         // ---- стратегии
         Ok(Zapret.Pretty("general_alt2.bat") == "ALT2" && Zapret.Pretty("general_fake_tls_auto.bat") == "FAKE TLS AUTO" && Zapret.Pretty("general.bat") == "general",
@@ -178,30 +201,99 @@ public static class Shots
         Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", Path.Combine(root, "config"));
         Environment.SetEnvironmentVariable("XDG_DATA_HOME", Path.Combine(root, "data"));
 
+        App.Capturing = true;
         AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).WithInterFont().SetupWithoutStarting();
 
         foreach (string theme in new[] { "dark", "light" })
         {
-            App.Cfg = Store.Load();
-            App.Cfg.Theme = theme;
+            App.Cfg = new Config
+            {
+                Theme = theme,
+                NetCheck = false,
+                CheckUpdates = false,
+                Items = Catalog.All.Select(k => Catalog.Make(k, k.Kind is "zapret" or "happ" ? null : Environment.ProcessPath)).ToList()
+            };
             Pal.Apply(Application.Current!, theme);
             var e = new Engine(App.Cfg);
-            // как будет выглядеть после проверки связи
             foreach (var t in e.Net) { t.State = "ok"; t.Ms = t.Name switch { "YouTube" => 51, "Discord" => 43, "Spotify" => 72, _ => -1 }; }
-            var w = new MainWindow(e) { Width = 1000, Height = 860 };
-            w.Show();
-            Save(w, Path.Combine(dir, "main-" + theme + ".png"));
-            w.Close();
+            foreach (var mode in new[] { "compact", "list", "tiles" })
+            {
+                App.Cfg.View = mode;
+                var w = new MainWindow(e) { Width = 1040, Height = mode == "tiles" ? 940 : 860 };
+                w.Show();
+                Save(w, Path.Combine(dir, (mode == "compact" ? "main" : mode) + "-" + theme + ".png"));
+                if (mode == "compact")
+                {
+                    var choices = Dialogs.Settings(w, e);
+                    var settings = w.OwnedWindows.Single();
+                    Save(settings, Path.Combine(dir, "settings-" + theme + ".png"));
+                    settings.Close();
+                    Dispatcher.UIThread.RunJobs();
+                }
+                w.Width = 700; w.Height = 520;
+                Save(w, Path.Combine(dir, "small-" + mode + "-" + theme + ".png"));
+                w.Close();
+            }
         }
+        CheckInput("compact");
+        CheckInput("tiles");
         Console.WriteLine("снимки: " + dir);
         try { Directory.Delete(root, true); } catch { }
         return 0;
     }
 
+    static void CheckInput(string mode)
+    {
+        var c = new Config { View = mode, Grouping = "custom", Items = Catalog.StandardSet() };
+        var w = new MainWindow(new Engine(c)) { Width = 1040, Height = 960 };
+        w.Show();
+        void Frame() { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
+        Frame();
+        Point At(string text)
+        {
+            var control = w.GetVisualDescendants().OfType<TextBlock>().Last(t => t.Text?.StartsWith(text) == true);
+            return control.TranslatePoint(new Point(8, 8), w).Value;
+        }
+        var overlay = w.GetVisualDescendants().OfType<ToggleSwitch>().Single(x => x.Name == "OverlaySwitch");
+        overlay.IsChecked = true; Frame();
+        if (!c.Overlay) throw new Exception("Оверлей");
+        overlay.IsChecked = false; Frame();
+        if (c.Overlay) throw new Exception("Закрытие оверлея");
+        var a = At("Spotify"); var b = At("VPN    ");
+        w.MouseMove(a); w.MouseDown(a, MouseButton.Left); w.MouseMove(b, RawInputModifiers.LeftMouseButton); w.MouseUp(b, MouseButton.Left);
+        Frame();
+        if (c.Items.Single(i => i.Kind == "spotify").Section != "VPN") throw new Exception("Перенос мышью не сработал");
+        w.KeyPressQwerty(PhysicalKey.F, RawInputModifiers.Control);
+        Frame();
+        var search = w.GetVisualDescendants().OfType<TextBox>().First();
+        if (!search.IsVisible) throw new Exception("Ctrl+F");
+        search.Text = "Spotify"; Frame();
+        if (w.GetVisualDescendants().OfType<TextBlock>().Any(x => x.Text == "Discord" && x.Tag is Item)) throw new Exception("Поиск");
+        w.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None); Frame();
+        if (search.IsVisible || !w.GetVisualDescendants().OfType<TextBlock>().Any(x => x.Text == "Discord" && x.Tag is Item)) throw new Exception("Esc");
+        w.Height = 520; Frame();
+        var scroll = w.GetVisualDescendants().OfType<ScrollViewer>().First(x => x.Extent.Height > x.Viewport.Height);
+        scroll.ScrollToEnd(); Frame();
+        if (scroll.Offset.Y <= 0) throw new Exception("Прокрутка");
+        w.Close();
+        Console.WriteLine("PASS  Прокрутка");
+        Console.WriteLine("PASS  Перенос мышью, Ctrl+F, поиск, Esc");
+    }
+
     static void Save(Window w, string file)
     {
         for (int i = 0; i < 5; i++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
-        var frame = w.CaptureRenderedFrame();
-        frame?.Save(file);
+        using var frame = w.CaptureRenderedFrame() ?? throw new Exception("Не получен кадр " + file);
+        frame.Save(file);
+        if (w is MainWindow && !file.Contains("tiles"))
+        {
+            var widths = w.GetVisualDescendants().OfType<Border>().Where(b => b.Tag is Item).Select(b => b.Bounds.Width).ToList();
+            if (widths.Count != 7 || widths.Max() - widths.Min() > 1) throw new Exception(file + " Ширина карточек " + string.Join(",", widths));
+        }
+        foreach (var b in w.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible))
+        {
+            var x = b.TranslatePoint(default, w)?.X;
+            if (x < 0 || x + b.Bounds.Width > w.Bounds.Width + 1) throw new Exception("Кнопка за краем: " + file + " " + x);
+        }
     }
 }

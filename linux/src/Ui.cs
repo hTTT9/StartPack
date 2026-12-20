@@ -14,9 +14,13 @@ public static class Ui
 {
     public static TextBlock Text(string s, double size = 14, IBrush color = null, FontWeight weight = FontWeight.Normal, bool wrap = false) => new()
     {
-        Text = s, FontSize = size, Foreground = color ?? Pal.Text, FontWeight = weight,
+        Text = s,
+        FontSize = size,
+        Foreground = color ?? Pal.Text,
+        FontWeight = weight,
         TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
-        TextTrimming = wrap ? TextTrimming.None : TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center
+        TextTrimming = wrap ? TextTrimming.None : TextTrimming.CharacterEllipsis,
+        VerticalAlignment = VerticalAlignment.Center
     };
 
     // Кнопка: цвета задаются её собственными ресурсами, поэтому и наведение, и нажатие — в цветах темы.
@@ -65,9 +69,31 @@ public static class Ui
 
     public static Ellipse Dot(IBrush c, double d = 8) => new() { Width = d, Height = d, Fill = c, VerticalAlignment = VerticalAlignment.Center };
 
-    // Плитка с буквой — значок программы (у каждой свой цвет).
+    static readonly Dictionary<string, Avalonia.Media.Imaging.Bitmap> icons = new();
+    static Avalonia.Media.Imaging.Bitmap InstalledIcon(string kind)
+    {
+        if (icons.TryGetValue(kind, out var icon)) return icon;
+        icons[kind] = null;
+        var app = Catalog.Get(kind);
+        if (app == null) return null;
+        var names = new[] { app.Flatpak, kind == "telegram" ? "telegram-desktop" : kind, kind == "warp" ? "cloudflare-warp" : kind };
+        foreach (var dir in new[] { Store.DataDir, "/usr/share", "/usr/local/share", "/var/lib/flatpak/exports/share", System.IO.Path.Combine(Store.DataDir, "flatpak/exports/share") })
+            foreach (var n in names.Where(n => !string.IsNullOrEmpty(n)).Distinct())
+                foreach (int px in new[] { 64, 96, 128, 48, 256, 32 })
+                {
+                    string file = System.IO.Path.Combine(dir, "icons", "hicolor", $"{px}x{px}", "apps", n + ".png");
+                    if (!System.IO.File.Exists(file)) continue;
+                    try { return icons[kind] = new Avalonia.Media.Imaging.Bitmap(file); }
+                    catch (Exception ex) { Log.Write("значок", ex.Message); }
+                }
+        return null;
+    }
+
+    // Если тема Linux не содержит значка, показываем локальную плитку.
     public static Control Tile(string kind, string name, double size = 36)
     {
+        if (!string.IsNullOrEmpty(kind) && InstalledIcon(kind) is { } icon)
+            return new Image { Source = icon, Width = size, Height = size, Stretch = Stretch.Uniform };
         (uint a, uint b, string letter) = kind switch
         {
             "zapret" => (0x0EA5E9u, 0x6366F1u, "Z"),
@@ -81,20 +107,29 @@ public static class Ui
         };
         var grad = new LinearGradientBrush
         {
-            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
             GradientStops = { new GradientStop(Color.FromUInt32(0xFF000000 | a), 0), new GradientStop(Color.FromUInt32(0xFF000000 | b), 1) }
         };
         return new Border
         {
-            Width = size, Height = size, CornerRadius = new CornerRadius(size * 0.24), Background = grad,
+            Width = size,
+            Height = size,
+            CornerRadius = new CornerRadius(size * 0.24),
+            Background = grad,
             Child = new TextBlock { Text = letter, FontSize = size * 0.5, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
         };
     }
 
     public static Window Dialog(string title, Control content, double width = 520) => new()
     {
-        Title = title, Width = width, SizeToContent = SizeToContent.Height, CanResize = false,
-        WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Pal.Bg, ShowInTaskbar = false,
+        Title = title,
+        Width = width,
+        SizeToContent = SizeToContent.Height,
+        CanResize = false,
+        WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        Background = Pal.Bg,
+        ShowInTaskbar = false,
         Content = new Border { Padding = new Thickness(26, 20), Child = content }
     };
 

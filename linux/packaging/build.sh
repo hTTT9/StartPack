@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Сборка Старт-пака для Linux: одна программа (self-contained) → AppImage, .deb, .rpm и SHA256SUMS.txt в linux/out.
-# Запускается на Ubuntu (так делает GitHub Actions). Нужны: dotnet 8, dpkg-deb, rpmbuild, curl.
+# Запускается на Ubuntu (так делает GitHub Actions). Нужны: dotnet 8, dpkg-deb, rpmbuild, curl, zsync.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -20,27 +20,13 @@ ICON=../assets/app-256.png
 
 echo "== AppImage"
 APPDIR="$OUT/AppDir"
-mkdir -p "$APPDIR/usr/bin"
-cp "$BIN" "$APPDIR/usr/bin/startpack"
-cp "$DESKTOP" "$APPDIR/startpack.desktop"
-cp "$ICON" "$APPDIR/startpack.png"
-cat > "$APPDIR/AppRun" <<'EOF'
-#!/bin/sh
-HERE="$(dirname "$(readlink -f "$0")")"
-exec "$HERE/usr/bin/startpack" "$@"
-EOF
-chmod +x "$APPDIR/AppRun"
-TOOL="$OUT/appimagetool"
-curl -fsSL -o "$TOOL" https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
-chmod +x "$TOOL"
-ARCH=x86_64 "$TOOL" --appimage-extract-and-run --no-appstream "$APPDIR" "$OUT/StartPack-x86_64.AppImage"
-rm -f "$TOOL"
+bash packaging/appimage.sh "$OUT" "$VER"
 
 stage() {   # общий набор файлов для .deb и .rpm
   local root="$1"
   mkdir -p "$root/opt/startpack" "$root/usr/bin" "$root/usr/share/applications" "$root/usr/share/icons/hicolor/256x256/apps"
   cp "$BIN" "$root/opt/startpack/startpack"
-  ln -sf /opt/startpack/startpack "$root/usr/bin/startpack"
+  ln -sf ../../opt/startpack/startpack "$root/usr/bin/startpack"
   cp "$DESKTOP" "$root/usr/share/applications/startpack.desktop"
   cp "$ICON" "$root/usr/share/icons/hicolor/256x256/apps/startpack.png"
 }
@@ -102,6 +88,6 @@ rpmbuild --define "_topdir $RPMTOP" -bb "$RPMTOP/SPECS/startpack.spec"
 cp "$RPMTOP"/RPMS/x86_64/startpack-*.rpm "$OUT/startpack-${VER}-1.x86_64.rpm"
 
 echo "== контрольные суммы"
-( cd "$OUT" && sha256sum StartPack-x86_64.AppImage "startpack_${VER}_amd64.deb" "startpack-${VER}-1.x86_64.rpm" > SHA256SUMS.txt && cat SHA256SUMS.txt )
+( cd "$OUT" && sha256sum StartPack-x86_64.AppImage StartPack-x86_64.AppImage.zsync "startpack_${VER}_amd64.deb" "startpack-${VER}-1.x86_64.rpm" > SHA256SUMS.txt && cat SHA256SUMS.txt )
 rm -rf "$DEB" "$RPMTOP" "$STAGE" "$APPDIR"
 echo "готово: $OUT"

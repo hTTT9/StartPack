@@ -30,14 +30,12 @@ public static class Dialogs
     static Control Choice(string[] names, string[] values, string current, Action<string> set)
     {
         var row = new WrapPanel();
-        var btns = new List<Button>();
+        string group = Guid.NewGuid().ToString();
         for (int i = 0; i < names.Length; i++)
         {
             string v = values[i];
-            Button b = Ui.Btn(names[i], v == current ? Kind.Primary : Kind.Secondary);
-            b.Margin = new Thickness(0, 0, 8, 8);
-            b.Click += (_, _) => { set(v); foreach (var x in btns) x.Opacity = 1; };
-            btns.Add(b);
+            var b = new RadioButton { GroupName = group, Content = names[i], IsChecked = v == current, Margin = new Thickness(0, 0, 14, 0) };
+            b.IsCheckedChanged += (_, _) => { if (b.IsChecked == true) set(v); };
             row.Children.Add(b);
         }
         return row;
@@ -48,6 +46,8 @@ public static class Dialogs
     static readonly (string, string)[] HelpItems =
     {
         ("Запуск", "«Запустить всё» запускает включённые карточки сверху вниз. Кнопка справа на карточке запускает или останавливает одну программу."),
+        ("Разделы", "Чтобы переносить программы между разделами, выберите «Свои разделы». Перетащите название карточки или используйте меню ⋯. Порядок разделов меняется за заголовок."),
+        ("Вид и поиск", "Кнопка справа от профиля переключает список и плитки. Ctrl+F открывает поиск, Esc возвращает весь список. Поиск не меняет очередь запуска."),
         ("Запуск с системой", "Переключатель внизу справа: после входа в систему всё из «Запустить всё» запустится само."),
         ("zapret", "Обход блокировок Discord и YouTube — перенос стратегий Flowseal для Linux. «Стратегия» на карточке меняет способ обхода. Запуск и остановка требуют пароль администратора: zapret работает системной службой."),
         ("VPN: Cloudflare WARP и Happ", "WARP подключается и отключается прямо с карточки. Happ на Linux снаружи не подключить — Старт-пак откроет его, а подключитесь вы в его окне. Пока VPN подключён, zapret на паузе: вместе они ломают Discord и YouTube."),
@@ -91,9 +91,22 @@ public static class Dialogs
         p.Children.Add(Choice(new[] { "Тёмная", "Светлая", "Как в системе" }, new[] { "dark", "light", "system" }, c.Theme, v =>
         {
             c.Theme = v; e.Save();
-            Pal.Apply(Application.Current!, v);
-            owner.Background = Pal.Bg;
         }));
+        p.Children.Add(Ui.Text("Оформление изменится после закрытия настроек.", 12.5, Pal.TextDim));
+        p.Children.Add(Section("ОФОРМЛЕНИЕ"));
+        p.Children.Add(Choice(new[] { "По умолчанию", "Синий", "Мята", "Фиолетовый" }, new[] { "auto", "blue", "mint", "purple" }, c.Accent, v => { c.Accent = v; e.Save(); }));
+        void SizeRow(string title, int current, Action<int> change)
+        {
+            var line = new Grid { ColumnDefinitions = new("145,*") };
+            line.Children.Add(Ui.Text(title));
+            var choices = Choice(new[] { "Обычный", "Крупный", "Ещё крупнее" }, new[] { "0", "1", "2" }, current.ToString(), v => { change(int.Parse(v)); e.Save(); });
+            Grid.SetColumn(choices, 1); line.Children.Add(choices); p.Children.Add(line);
+        }
+        SizeRow("Размер текста", c.TextSize, v => c.TextSize = v);
+        SizeRow("Размер карточек", c.CardSize, v => c.CardSize = v);
+        p.Children.Add(Choice(new[] { "Прямые углы", "Скруглённые", "Округлые" }, new[] { "0", "12", "20" }, c.Radius.ToString(), v => { c.Radius = int.Parse(v); e.Save(); }));
+        var reset = Ui.Btn("Сбросить оформление");
+        p.Children.Add(reset);
 
         p.Children.Add(Section("ЗАПУСК"));
         p.Children.Add(Toggle("Не держать zapret и VPN включёнными вместе", "Вместе они ломают Discord и YouTube. VPN подключился — zapret останавливается, отключился — запускается снова.", c.PauseZapretForVpn, v => { c.PauseZapretForVpn = v; e.Save(); }));
@@ -124,7 +137,12 @@ public static class Dialogs
         links.Children.Add(gh); links.Children.Add(log); links.Children.Add(thanks);
         p.Children.Add(links);
 
-        Window w = Ui.Dialog("Настройки", new ScrollViewer { Content = p, MaxHeight = 700 }, 640);
+        Window w = Ui.Dialog("Настройки", new ScrollViewer { Content = p, MaxHeight = Math.Clamp(owner.Bounds.Height - 88, 340, 700) }, 640);
+        reset.Click += (_, _) =>
+        {
+            c.Theme = "system"; c.View = "compact"; c.Accent = "auto"; c.TextSize = c.CardSize = 0;
+            c.Radius = 12; c.ShowConnection = true; e.Save(); w.Close();
+        };
         var done = Ui.Btn("Готово", Kind.Primary);
         done.HorizontalAlignment = HorizontalAlignment.Right;
         done.Click += (_, _) => w.Close();

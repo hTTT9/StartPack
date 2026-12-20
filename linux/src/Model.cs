@@ -10,6 +10,7 @@ public class Item
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..12];
     public string Kind { get; set; } = "";        // zapret, tgws, telegram, discord, spotify, happ, warp или "" — своя программа
     public string Name { get; set; } = "";
+    public string Section { get; set; } = "";
     public string Command { get; set; } = "";     // путь к программе, «flatpak:org.id» или пусто (zapret — своё управление)
     public string Args { get; set; } = "";
     public string Process { get; set; } = "";     // имена процессов через запятую — по ним видно, что программа работает
@@ -32,10 +33,10 @@ public class ZapretSettings
     public bool GameFilterUdp { get; set; }
 }
 
-public class Config
+public partial class Config
 {
     public int Version { get; set; } = 1;
-    public string Theme { get; set; } = "dark";          // dark, light, system
+    public string Theme { get; set; } = "system";          // dark, light, system
     public bool PauseZapretForVpn { get; set; } = true;  // пока подключён VPN, zapret выключен
     public bool CheckUpdates { get; set; } = true;
     public bool NetCheck { get; set; } = true;
@@ -83,6 +84,7 @@ public static class Store
                     c.Items ??= new List<Item>();
                     c.Items.RemoveAll(i => i == null);
                     c.Zapret ??= new ZapretSettings();
+                    c.NormalizeLayout();
                     return c;
                 }
             }

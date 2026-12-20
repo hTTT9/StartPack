@@ -69,8 +69,8 @@ public static class SingleInstance
 
 public class App : Application
 {
-    public const string Version = "1.0.0";
-    public static bool Updated;
+    public const string Version = "1.1.0";
+    public static bool Updated, Capturing;
     public static Config Cfg;
     public static Engine Engine;
 
@@ -78,7 +78,7 @@ public class App : Application
     {
         Styles.Add(new FluentTheme());
         Cfg ??= Store.Load();
-        Pal.Apply(this, Cfg.Theme);
+        Pal.Apply(this, Cfg.Theme, Cfg.Accent);
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -95,27 +95,44 @@ public class App : Application
 // Цвета — как у Старт-пака для Windows: тёмная и мягкая светлая тема.
 public static class Pal
 {
-    public static bool Dark = true;
+    public static bool Dark;
+    public static bool UseDark(string mode, Avalonia.Platform.PlatformThemeVariant? system) =>
+        mode == "dark" || (mode == "system" && system == Avalonia.Platform.PlatformThemeVariant.Dark);
     public static IBrush Bg, Surface, SurfaceHover, SurfaceAlt, Border, Text, TextDim, TextFaint, Accent, AccentHover, OnAccent, Green, Red, Amber, Blue, Track;
 
     static IBrush B(uint rgb) => new SolidColorBrush(Color.FromUInt32(0xFF000000 | rgb));
 
-    public static void Apply(Application app, string mode)
+    public static void Apply(Application app, string mode, string accentName = "auto")
     {
-        Dark = mode == "light" ? false : mode == "system" ? (app.PlatformSettings?.GetColorValues().ThemeVariant != Avalonia.Platform.PlatformThemeVariant.Light) : true;
+        Avalonia.Platform.PlatformThemeVariant? system = null;
+        if (mode == "system")
+            try { system = app.PlatformSettings?.GetColorValues().ThemeVariant; }
+            catch (NotSupportedException) { }
+        Dark = UseDark(mode, system);
         if (Dark)
         {
-            Bg = B(0x111318); Surface = B(0x1A1D24); SurfaceHover = B(0x21252E); SurfaceAlt = B(0x2A2F3A); Border = B(0x262A33);
-            Text = B(0xE8EAED); TextDim = B(0x9AA3AF); TextFaint = B(0x6B7280);
+            Bg = B(0x101218); Surface = B(0x1C202B); SurfaceHover = B(0x21252E); SurfaceAlt = B(0x2C3241); Border = B(0x262A33);
+            Text = B(0xEBF1FC); TextDim = B(0xB4C1D5); TextFaint = B(0x99A8BF);
             Accent = B(0x34D399); AccentHover = B(0x6EE7B7); OnAccent = B(0x052E1C);
             Green = B(0x34D399); Red = B(0xF87171); Amber = B(0xFBBF24); Blue = B(0x60A5FA); Track = B(0x3A404C);
         }
         else
         {
-            Bg = B(0xE2E5EA); Surface = B(0xECEEF2); SurfaceHover = B(0xE6E9EE); SurfaceAlt = B(0xD9DDE3); Border = B(0xD0D5DC);
-            Text = B(0x1F2328); TextDim = B(0x4B5563); TextFaint = B(0x7A8290);
-            Accent = B(0x15803D); AccentHover = B(0x166534); OnAccent = B(0xFFFFFF);
-            Green = B(0x15803D); Red = B(0xB91C1C); Amber = B(0xB45309); Blue = B(0x2563EB); Track = B(0xBCC3CC);
+            Bg = B(0xECF2FB); Surface = B(0xFFFFFF); SurfaceHover = B(0xF3F7FF); SurfaceAlt = B(0xE1EAF8); Border = B(0xCAD8EB);
+            Text = B(0x13233D); TextDim = B(0x425675); TextFaint = B(0x536A89);
+            Accent = B(0x095CCB); AccentHover = B(0x064CA9); OnAccent = B(0xFFFFFF);
+            Green = B(0x08775C); Red = B(0xB91C1C); Amber = B(0xB45309); Blue = B(0x2563EB); Track = B(0xBCC3CC);
+        }
+        if (accentName is "blue" or "mint" or "purple")
+        {
+            Accent = accentName switch
+            {
+                "blue" => B(Dark ? 0x85B8FFu : 0x095CCBu),
+                "mint" => B(Dark ? 0x44D9AAu : 0x047457u),
+                _ => B(Dark ? 0xC0ACFFu : 0x6941B8u)
+            };
+            AccentHover = Ui.Mix(Accent, Dark ? B(0xFFFFFF) : B(0x000000), .12);
+            OnAccent = B(Dark ? 0x101218u : 0xFFFFFFu);
         }
         app.RequestedThemeVariant = Dark ? ThemeVariant.Dark : ThemeVariant.Light;
         var accent = ((SolidColorBrush)Accent).Color;

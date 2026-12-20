@@ -11,15 +11,13 @@ using Avalonia.Threading;
 
 namespace StartPack.Linux;
 
-public class MainWindow : Window
+public partial class MainWindow : Window
 {
     readonly Engine e;
-    readonly StackPanel cards = new() { Spacing = 10 };
-    readonly StackPanel netRow = new() { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
-    readonly TextBlock status;
-    readonly TextBlock count;
-    readonly Button btnRunAll, btnUpdate;
-    readonly ToggleSwitch autoToggle;
+    StackPanel cards, netRow;
+    TextBlock status, count;
+    Button btnRunAll, btnUpdate;
+    ToggleSwitch autoToggle;
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(3) };
     bool runningAll;
 
@@ -27,10 +25,39 @@ public class MainWindow : Window
     {
         e = engine;
         Title = "Старт-пак";
-        Width = 1000; Height = 860; MinWidth = 760; MinHeight = 520;
+        Width = 1040; Height = 820; MinWidth = 700; MinHeight = 520;
         Background = Pal.Bg;
         try { Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://startpack/assets/app-256.png"))); } catch { }
 
+        BuildWindow();
+        e.Changed += Changed;
+        e.Status += Message;
+        timer.Tick += (_, _) => Tick();
+        Opened += async (_, _) => await Startup();
+        Closed += (_, _) =>
+        {
+            timer.Stop();
+            overlay?.Close();
+            e.Changed -= Changed;
+            e.Status -= Message;
+            if (Application.Current.PlatformSettings is { } settings) settings.ColorValuesChanged -= SystemChanged;
+        };
+        if (Application.Current.PlatformSettings is { } platform) platform.ColorValuesChanged += SystemChanged;
+        SizeChanged += (_, _) => ResizeLayout();
+        KeyDown += Shortcut;
+        if (!App.Capturing) e.Refresh();
+        Rebuild();
+    }
+
+    void Changed() => Dispatcher.UIThread.Post(Rebuild);
+    void Message(string text) => Dispatcher.UIThread.Post(() => Say(text));
+
+    void BuildWindow()
+    {
+        Background = Pal.Bg;
+        cards = new StackPanel { Spacing = 6 };
+        netRow = Row(6);
+        messageUntil = default;
         // ---------- шапка
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(24, 22, 24, 10) };
         Image logo = new() { Width = 52, Height = 52, Margin = new Thickness(0, 0, 16, 0) };
@@ -41,12 +68,22 @@ public class MainWindow : Window
         titleRow.Children.Add(Ui.Text("Старт-пак", 24, weight: FontWeight.SemiBold));
         titleRow.Children.Add(new Border
         {
-            Background = Pal.SurfaceAlt, CornerRadius = new CornerRadius(6), Padding = new Thickness(8, 2), VerticalAlignment = VerticalAlignment.Center,
+            Background = Pal.SurfaceAlt,
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(8, 2),
+            VerticalAlignment = VerticalAlignment.Center,
             Child = Ui.Text("Linux · бета", 12, Pal.TextDim)
         });
         titles.Children.Add(titleRow);
-        status = Ui.Text("Нажмите «Запустить всё» или запускайте программы по одной.", 13.5, Pal.TextDim);
-        titles.Children.Add(status);
+        status = Ui.Text("", 13, Pal.TextDim);
+        titles.Children.Add(new Border
+        {
+            Background = Pal.SurfaceAlt,
+            CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(10, 3),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Child = status
+        });
         Grid.SetColumn(titles, 1);
         header.Children.Add(titles);
 
@@ -55,15 +92,26 @@ public class MainWindow : Window
         btnUpdate.IsVisible = false;
         btnUpdate.Click += async (_, _) => await DoUpdate();
         btnRunAll = Ui.Btn("Запустить всё", Kind.Primary, "▶", 15);
+        btnRunAll.IsEnabled = !runningAll;
         btnRunAll.Padding = new Thickness(20, 11);
         btnRunAll.Click += async (_, _) => await RunAll();
-        var help = Ui.Btn("Возможности", Kind.Secondary, "💡", 14);
+        var help = IconButton("⋯", "Возможности, обновления и справка");
         help.Padding = new Thickness(16, 11);
-        help.Click += async (_, _) => await Dialogs.Help(this);
+        var more = new MenuFlyout();
+        Option(more, "Возможности", async () => await Dialogs.Help(this));
+        Option(more, "Что нового в " + App.Version, async () => await News());
+        Option(more, "Проверить обновления", async () =>
+        {
+            await e.CheckUpdate();
+            if (e.Update != null) await DoUpdate();
+            else Say("Новых выпусков не найдено. Подробности — в журнале.");
+        });
+        Option(more, "Открыть журнал", () => Sys.Open(Log.FilePath));
+        help.Flyout = more;
         var settings = Ui.Btn("", Kind.Ghost, "⚙", 18);
         settings.Padding = new Thickness(10, 8);
         ToolTip.SetTip(settings, "Настройки");
-        settings.Click += async (_, _) => { await Dialogs.Settings(this, e); Rebuild(); };
+        settings.Click += async (_, _) => { await Dialogs.Settings(this, e); ApplyLook(); };
         actions.Children.Add(btnUpdate);
         actions.Children.Add(btnRunAll);
         actions.Children.Add(help);
@@ -72,41 +120,46 @@ public class MainWindow : Window
         header.Children.Add(actions);
 
         // ---------- строка связи
-        var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Margin = new Thickness(24, 4, 24, 12) };
-        var refresh = Ui.Btn("", Kind.Ghost, "↻", 18);
-        refresh.Padding = new Thickness(8, 4);
-        ToolTip.SetTip(refresh, "Проверить связь с сервисами ещё раз");
-        refresh.Click += async (_, _) => await e.CheckNet();
-        Grid.SetColumn(refresh, 1);
-        Grid.SetColumn(netRow, 2);
-        bar.Children.Add(refresh);
-        bar.Children.Add(netRow);
-
+        var bar = Toolbar();
         // ---------- карточки
-        var scroll = new ScrollViewer { Content = cards, Margin = new Thickness(24, 0, 16, 0), Padding = new Thickness(0, 0, 8, 0) };
+        scroll = new ScrollViewer { Content = cards, Margin = new Thickness(24, 0, 16, 0), Padding = new Thickness(0, 0, 8, 0) };
 
         // ---------- низ
         var footer = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(24, 12, 24, 18) };
         var add = Ui.Btn("Добавить", Kind.Secondary, "+", 14.5);
         add.Padding = new Thickness(16, 10);
         add.Click += async (_, _) => { await Dialogs.Add(this, e); Rebuild(); };
-        footer.Children.Add(add);
+        var left = Row(8);
+        left.Children.Add(add);
+        var star = Ui.Btn("Звезда на GitHub", Kind.Secondary, "☆");
+        star.Click += (_, _) => Sys.Open("https://github.com/" + Engine.ProjectRepo);
+        ToolTip.SetTip(star, "Поддержать Старт-пак звездой на GitHub");
+        left.Children.Add(star);
+        footer.Children.Add(left);
         count = Ui.Text("", 12.5, Pal.TextDim);
         count.HorizontalAlignment = HorizontalAlignment.Center;
         Grid.SetColumn(count, 1);
         footer.Children.Add(count);
+        var switches = Row(10);
+        var overlayToggle = new ToggleSwitch { IsChecked = C.Overlay, OnContent = "", OffContent = "", MinWidth = 0, Width = 40 };
+        overlayToggle.IsCheckedChanged += (_, _) => { C.Overlay = overlayToggle.IsChecked == true; e.Save(); UpdateOverlay(); };
+        switches.Children.Add(overlayToggle); switches.Children.Add(Ui.Text("Оверлей", 14));
+        ToolTip.SetTip(overlayToggle, "Состояние программ и связи поверх окон");
+        overlayControl = overlayToggle;
+        overlayToggle.Name = "OverlaySwitch";
         var autoRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-        autoToggle = new ToggleSwitch { IsChecked = Sys.AutostartEnabled, OnContent = "", OffContent = "", MinWidth = 0, VerticalAlignment = VerticalAlignment.Center };
+        autoToggle = new ToggleSwitch { Width = 40, IsChecked = Sys.AutostartEnabled, OnContent = "", OffContent = "", MinWidth = 0, VerticalAlignment = VerticalAlignment.Center };
         autoToggle.IsCheckedChanged += (_, _) =>
         {
             try { Sys.SetAutostart(autoToggle.IsChecked == true); } catch (Exception ex) { Say("Не получилось: " + ex.Message); }
+            if (autoToggle.IsChecked != Sys.AutostartEnabled) { autoToggle.IsChecked = Sys.AutostartEnabled; return; }
             Say(Sys.AutostartEnabled ? "Готово: после входа в систему всё из «Запустить всё» запустится само." : "Запуск с системой выключен.");
         };
         autoRow.Children.Add(autoToggle);
         autoRow.Children.Add(Ui.Text("Запуск с системой", 14));
         ToolTip.SetTip(autoRow, "После входа в систему Старт-пак сам запустит всё из «Запустить всё»");
-        Grid.SetColumn(autoRow, 2);
-        footer.Children.Add(autoRow);
+        switches.Children.Add(autoRow);
+        Put(footer, switches, 2);
 
         var root = new DockPanel();
         DockPanel.SetDock(header, Dock.Top); root.Children.Add(header);
@@ -115,34 +168,56 @@ public class MainWindow : Window
         root.Children.Add(scroll);
         Content = root;
 
-        e.Changed += () => Dispatcher.UIThread.Post(Rebuild);
-        e.Status += s => Dispatcher.UIThread.Post(() => Say(s));
-        timer.Tick += (_, _) => Tick();
-        Opened += async (_, _) => await Startup();
-        e.Refresh();
         Rebuild();
+        ResizeLayout();
     }
 
-    public void Say(string s) => status.Text = s;
+    DateTime messageUntil;
+    public void Say(string s)
+    {
+        messageUntil = DateTime.UtcNow.AddSeconds(8);
+        status.Text = s;
+        ToolTip.SetTip(status, s);
+    }
+
+    Task News() => Ui.Info(this, "Что нового в " + App.Version,
+        "Тема теперь следует системным настройкам. Вид списка, плитки и цвета можно настроить под себя.\n\n" +
+        "Профили запоминают выбранные программы. Перетаскивайте карточки между своими разделами, ищите программы по Ctrl+F и включайте оверлей.\n\n" +
+        "В AppImage добавлена поддержка AppImageUpdate.");
 
     async Task Startup()
     {
+        if (App.Capturing) return;
+        UpdateOverlay();
         timer.Start();
-        if (App.Updated) Say("Старт-пак обновлён до " + App.Version + " — список программ и настройки на месте.");
+        if (App.Updated) await News();
         else if (Store.FirstRun)
         {
             var missing = e.Cfg.Items.Where(i => !Catalog.Exists(i)).Select(i => i.Name).ToList();
             if (missing.Count > 0) Say("Не установлены: " + string.Join(", ", missing) + " — кнопка «Установить» на карточке.");
         }
         if (e.Cfg.NetCheck) _ = e.CheckNet();
-        if (e.Cfg.CheckUpdates) await e.CheckUpdate();
+        if (e.Cfg.CheckUpdates)
+        {
+            await e.CheckUpdate();
+            if (IsVisible && IsActive && e.Update is { } update && C.OfferDue(update.Tag, DateTimeOffset.UtcNow))
+            {
+                C.OfferedTag = update.Tag;
+                C.RemindAfter = DateTimeOffset.UtcNow.AddDays(3);
+                e.Save();
+                await DoUpdate();
+            }
+        }
     }
 
     void Tick()
     {
         if (File.Exists(SingleInstance.ShowRequest)) { try { File.Delete(SingleInstance.ShowRequest); } catch { } Activate(); }
-        if (e.Cfg.Items.Any(i => i.Busy)) return;
-        e.Refresh();
+        if (dragging || e.Cfg.Items.Any(i => i.Busy)) return;
+        var previous = currentState;
+        e.Refresh(false);
+        if (!previous.SequenceEqual(Snapshot())) Rebuild();
+        else if (DateTime.UtcNow > messageUntil) SaySummary();
         if (e.ConflictToWarn()) _ = WarnConflict();
     }
 
@@ -155,39 +230,63 @@ public class MainWindow : Window
             await e.StopZapretForVpn();
     }
 
-    async Task RunAll()
+    async Task RunAll(string group = null)
     {
         if (runningAll) return;
         runningAll = true;
         btnRunAll.IsEnabled = false;
-        try { await e.RunAll(); }
-        finally { runningAll = false; btnRunAll.IsEnabled = true; }
+        Rebuild();
+        try { await e.RunAll(group); }
+        finally { runningAll = false; btnRunAll.IsEnabled = true; Rebuild(); }
     }
 
+    bool updating;
     async Task DoUpdate()
     {
-        if (e.Update == null) return;
+        if (e.Update == null || updating) return;
+        updating = true;
+        btnUpdate.IsEnabled = false;
+        try { await ConfirmUpdate(); }
+        finally { updating = false; btnUpdate.IsEnabled = true; }
+    }
+
+    async Task ConfirmUpdate()
+    {
         string v = e.Update.Tag.Replace("linux-v", "");
+        var lines = (e.Update.Notes ?? "").Split('\n').TakeWhile(l => !l.StartsWith("## Как установить"))
+            .Where(l => l.StartsWith("- ")).Select(l => "• " + l[2..].Trim()).Take(4);
+        var news = string.Join("\n", lines);
+        if (news.Length > 360) news = news[..357] + "…";
+        if (news.Length > 0) news += "\n\n";
         if (!Engine.IsAppImage)
         {
-            await Ui.Info(this, "Вышла версия " + v, "Старт-пак установлен пакетом. Откроется страница выпуска: скачайте новый .deb или .rpm и установите его так же, как первый раз. Список программ сохранится.");
-            Sys.Open(e.Update.Page);
+            if (await Ui.Ask(this, "Вышла версия " + v, news + "Скачайте новый DEB или RPM на странице выпуска. Ваши настройки сохранятся.", "Открыть выпуск", "Позже"))
+                Sys.Open(e.Update.Page);
             return;
         }
-        if (!await Ui.Ask(this, "Обновить Старт-пак до " + v + "?", "Новая версия скачается с GitHub, проверится по контрольной сумме и откроется. Список программ и настройки сохранятся.", "Обновить")) return;
+        if (!await Ui.Ask(this, "Обновить Старт-пак до " + v + "?", news + "Новая версия скачается с GitHub, проверится по контрольной сумме и откроется. Список программ и настройки сохранятся.", "Обновить сейчас", "Позже")) return;
         try
         {
             string r = await e.ApplyUpdate(s => Say(s));
-            if (r == null) Close();
+            if (r == null) Close(); else if (r != "page") Say(r);
         }
         catch (Exception ex) { await Ui.Info(this, "Не получилось обновить", ex.Message); }
     }
 
     // ---------------------------------------------------------------- перерисовка
 
+    (bool exists, bool run, bool connected)[] currentState = Array.Empty<(bool, bool, bool)>();
+    (bool, bool, bool)[] Snapshot() => C.Items.Select(i => (Catalog.Exists(i), e.IsRunning(i), i.IsVpn && Vpn.Connected(i, e.Procs))).ToArray();
+
     void Rebuild()
     {
+        if (dragging) return;
+        currentState = Snapshot();
+        targets.Clear();
         btnUpdate.IsVisible = e.Update != null;
+        if (DateTime.UtcNow > messageUntil) SaySummary();
+        RefreshMenus();
+        UpdateOverlay();
         int on = e.Cfg.Items.Count(i => i.Enabled);
         count.Text = e.Cfg.Items.Count + " в списке · " + on + " в «Запустить всё»";
 
@@ -202,16 +301,27 @@ public class MainWindow : Window
                 "checking" => "…",
                 _ => ""
             };
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
+            var row = Row(5);
             row.Children.Add(Ui.Dot(c));
             row.Children.Add(Ui.Text(t.Name, 13, t.State == "fail" ? Pal.Red : Pal.Text, FontWeight.SemiBold));
             if (label.Length > 0) row.Children.Add(Ui.Text(label, 13, t.State == "fail" ? Pal.Red : Pal.TextDim));
             var pill = new Border
             {
-                Background = Pal.Surface, BorderBrush = Pal.Border, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(15),
-                Padding = new Thickness(12, 6), MinWidth = 120, Child = row
+                Background = Pal.Surface,
+                BorderBrush = Pal.Border,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(15),
+                Padding = new Thickness(9, 6),
+                MinWidth = 0,
+                Child = row
             };
             ToolTip.SetTip(pill, t.State == "fail" ? t.Name + ": " + t.Error : t.Name == "Telegram" ? "Telegram через TG WS Proxy" : t.Name);
+            pill.PointerPressed += async (_, args) =>
+            {
+                if (!args.GetCurrentPoint(pill).Properties.IsLeftButtonPressed || e.NetChecking) return;
+                if (t.State != "fail" || await Ui.Ask(this, t.Name + " · нет связи", t.Error ?? "Сервис не ответил.", "Проверить ещё раз", "Закрыть"))
+                    await e.CheckNet();
+            };
             netRow.Children.Add(pill);
         }
 
@@ -227,7 +337,7 @@ public class MainWindow : Window
             cards.Children.Add(empty);
             return;
         }
-        foreach (Item it in e.Cfg.Items.ToList()) cards.Children.Add(Card(it));
+        DrawGroups();
     }
 
     Control Card(Item it)
@@ -250,40 +360,67 @@ public class MainWindow : Window
         if (it.IsVpn) detail.Add(it.AutoConnect && it.Kind == "warp" ? "автоподключение" : it.Kind == "happ" ? "подключение — в окне Happ" : "без автоподключения");
         if (it.Command.StartsWith("flatpak:")) detail.Add("Flatpak");
 
-        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto,Auto,Auto"), VerticalAlignment = VerticalAlignment.Center };
-
+        bool tiles = e.Cfg.View == "tiles", compact = e.Cfg.View == "compact";
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions(tiles ? "44,*,40" : narrow ? "46,*,0,Auto,132,62,40" : "46,*,132,172,132,62,40") };
         var toggle = new ToggleSwitch { IsChecked = it.Enabled, OnContent = "", OffContent = "", MinWidth = 0, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
         ToolTip.SetTip(toggle, it.Enabled ? "Участвует в «Запустить всё» — нажмите, чтобы исключить" : "Не участвует в «Запустить всё» — нажмите, чтобы включить");
-        toggle.IsCheckedChanged += (_, _) => { it.Enabled = toggle.IsChecked == true; e.Save(); Rebuild(); };
-        g.Children.Add(toggle);
+        toggle.IsCheckedChanged += (_, _) => { it.Enabled = toggle.IsChecked == true; SaveLayout(); };
+        toggle.Margin = new Thickness(0); toggle.Width = 40;
+        toggle.HorizontalAlignment = HorizontalAlignment.Center;
+        var tile = Ui.Tile(it.Kind, it.Name, compact ? 32 : 38);
+        tile.HorizontalAlignment = HorizontalAlignment.Left;
+        tile.Opacity = it.Enabled ? 1 : .65;
+        Put(g, tile, 0);
+        var name = Ui.Text(it.Name, (compact ? 14 : 15) + e.Cfg.TextSize,
+            it.Enabled ? Pal.Text : Pal.TextDim, FontWeight.SemiBold);
+        ToolTip.SetTip(name, it.Name);
+        var state = Ui.Text(st, 12.5 + e.Cfg.TextSize, dot == Pal.TextFaint ? Pal.TextDim : dot);
+        ToolTip.SetTip(state, st);
+        if (tiles || narrow)
+        {
+            var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+            text.Children.Add(name); text.Children.Add(state);
+            if (!tiles) text.HorizontalAlignment = HorizontalAlignment.Left;
+            Put(g, text, 1);
 
-        var tile = Ui.Tile(it.Kind, it.Name);
-        tile.Opacity = it.Enabled ? 1 : 0.5;
-        tile.Margin = new Thickness(0, 0, 14, 0);
-        Grid.SetColumn(tile, 1);
-        g.Children.Add(tile);
-
-        var text = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(Ui.Text(it.Name, 15, it.Enabled ? Pal.Text : Pal.TextFaint, FontWeight.SemiBold));
-        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
-        line.Children.Add(Ui.Dot(dot));
-        line.Children.Add(Ui.Text(st, 13, dot == Pal.Red ? Pal.Red : it.Enabled ? Pal.Text : Pal.TextFaint));
-        if (detail.Count > 0) line.Children.Add(Ui.Text("·   " + string.Join("   ·   ", detail), 13, Pal.TextDim));
-        text.Children.Add(line);
-        Grid.SetColumn(text, 2);
-        g.Children.Add(text);
-
-        // кнопки-действия
-        var chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(8, 0, 8, 0) };
-        if (!exists && !it.Busy)
+        }
+        else { Put(g, name, 1); Put(g, state, 2); }
+        var buttons = Row(6);
+        var chips = Row(6);
+        if (tiles)
+        {
+            var footer = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            g.RowDefinitions = new RowDefinitions("54,40,40");
+            toggle.HorizontalAlignment = HorizontalAlignment.Left;
+            Put(footer, toggle, 0); Put(footer, buttons, 1);
+            Put(g, footer, 0, 2); Grid.SetColumnSpan(footer, 3);
+            Put(g, chips, 0, 1); Grid.SetColumnSpan(chips, 3);
+        }
+        else
+        {
+            chips.HorizontalAlignment = HorizontalAlignment.Right;
+            chips.Margin = new Thickness(4, 0, 8, 0);
+            Put(g, chips, 3); Put(g, buttons, 4); Put(g, toggle, 5);
+        }
+        if (it.Kind is "zapret" or "tgws")
+        {
+            var link = IconButton("☆", "Открыть проект на GitHub. Нажмите Star, чтобы поддержать авторов.");
+            link.Click += (_, _) => Sys.Open(it.Kind == "tgws" ? "https://github.com/Flowseal/tg-ws-proxy" : Catalog.Get(it.Kind).Page);
+            chips.Children.Add(link);
+        }
+        name.Tag = it;
+        DragHandle(name, it, null);
+        DragHandle(tile, it, null);
+        if (!exists && !it.Busy && Catalog.Get(it.Kind) != null)
         {
             var inst = Ui.Btn("Установить");
             inst.Click += async (_, _) => await Install(it);
-            chips.Children.Add(inst);
+            inst.Width = 132; buttons.Children.Add(inst);
         }
         if (it.Kind == "zapret" && exists && !it.Busy)
         {
-            var strat = Ui.Btn("Стратегия: " + Zapret.Pretty(e.Cfg.Zapret.Strategy));
+            var strat = Ui.Btn("Стратегия");
+            ToolTip.SetTip(strat, Zapret.Pretty(e.Cfg.Zapret.Strategy));
             var menu = new MenuFlyout();
             foreach (string bat in Zapret.Strategies())
             {
@@ -301,8 +438,7 @@ public class MainWindow : Window
             c.Click += async (_, _) => { if (conn) await e.Disconnect(it); else await e.Connect(it); };
             chips.Children.Add(c);
         }
-        Grid.SetColumn(chips, 3);
-        g.Children.Add(chips);
+
 
         if (exists)
         {
@@ -313,23 +449,29 @@ public class MainWindow : Window
             act.IsEnabled = !it.Busy;
             act.Click += async (_, _) => { if (run) await e.StopOne(it); else await e.RunOne(it, false); };
             ToolTip.SetTip(act, run ? (it.IsVpn ? "Закрыть полностью (сначала отключит VPN)" : "Остановить программу") : "Запустить только эту программу");
-            Grid.SetColumn(act, 4);
-            g.Children.Add(act);
+            buttons.Children.Add(act);
         }
 
         var more = Ui.Btn("", Kind.Ghost, "⋯", 18);
         more.Padding = new Thickness(10, 4);
-        more.Margin = new Thickness(6, 0, 0, 0);
+        more.HorizontalAlignment = HorizontalAlignment.Center;
         more.Flyout = ItemMenu(it, exists);
-        Grid.SetColumn(more, 5);
+        Grid.SetColumn(more, tiles ? 2 : 6);
         g.Children.Add(more);
 
         var card = new Border
         {
-            Background = Pal.Surface, BorderBrush = Pal.Border, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(18, 14), Child = g
+            Tag = it,
+            Background = run ? Ui.Mix(Pal.Surface, Pal.Green, .065) : Pal.Surface,
+            BorderBrush = Pal.Border,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(e.Cfg.Radius),
+            MinHeight = (tiles ? 158 : compact ? 56 : 74) + e.Cfg.CardSize * 10,
+            Padding = new Thickness(tiles ? 12 : 16, tiles ? 10 : 6, 8, tiles ? 10 : 6),
+            Child = g
         };
-        ToolTip.SetTip(card, string.IsNullOrEmpty(it.Command) ? it.Name : it.Command);
+        ToolTip.SetTip(card, string.Join(" · ", new[] { it.Name }.Concat(detail)));
+        targets.Add((card, it, e.Cfg.Group(it)));
         return card;
     }
 
@@ -337,12 +479,17 @@ public class MainWindow : Window
     {
         var m = new MenuFlyout();
         void Add(string header, Func<Task> act) { var mi = new MenuItem { Header = header }; mi.Click += async (_, _) => await act(); m.Items.Add(mi); }
-        int idx = e.Cfg.Items.IndexOf(it);
+        var siblings = e.Cfg.Items.Where(x => e.Cfg.Group(x) == e.Cfg.Group(it)).ToList();
+        int idx = siblings.IndexOf(it);
+        Add("Подробности", () => Ui.Info(this, it.Name, Details(it)));
+        if (e.Cfg.Grouping == "custom")
+            foreach (var group in e.Cfg.Sections.Where(s => s != e.Cfg.Group(it)))
+                Add("Перенести в «" + group + "»", () => { e.Cfg.MoveItem(it, group); SaveLayout(); return Task.CompletedTask; });
         Known k = Catalog.Get(it.Kind);
         if (k?.Page != null) Add("Скачать с официального сайта", async () => await Dialogs.Page(this, k));
         if (it.Kind == "zapret" && exists) Add("Переустановить zapret", async () => await Install(it));
         if (idx > 0) Add("Выше", () => { Move(it, -1); return Task.CompletedTask; });
-        if (idx < e.Cfg.Items.Count - 1) Add("Ниже", () => { Move(it, 1); return Task.CompletedTask; });
+        if (idx < siblings.Count - 1) Add("Ниже", () => { Move(it, 1); return Task.CompletedTask; });
         Add("Изменить", async () => { await Dialogs.Edit(this, e, it); Rebuild(); });
         Add("Убрать из списка", async () =>
         {
@@ -354,12 +501,12 @@ public class MainWindow : Window
 
     void Move(Item it, int d)
     {
-        int i = e.Cfg.Items.IndexOf(it), j = i + d;
-        if (j < 0 || j >= e.Cfg.Items.Count) return;
-        e.Cfg.Items.RemoveAt(i);
-        e.Cfg.Items.Insert(j, it);
-        e.Save();
-        Rebuild();
+        var list = e.Cfg.Items.Where(x => e.Cfg.Group(x) == e.Cfg.Group(it)).ToList();
+        int i = list.IndexOf(it), j = i + d;
+        if (i < 0 || j < 0 || j >= list.Count) return;
+        int a = e.Cfg.Items.IndexOf(it), b = e.Cfg.Items.IndexOf(list[j]);
+        (e.Cfg.Items[a], e.Cfg.Items[b]) = (e.Cfg.Items[b], e.Cfg.Items[a]);
+        SaveLayout();
     }
 
     async Task Install(Item it)

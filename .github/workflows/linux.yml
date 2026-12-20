@@ -26,7 +26,7 @@ jobs:
           dotnet-version: '8.0.x'
 
       - name: Инструменты для пакетов
-        run: sudo apt-get update && sudo apt-get install -y rpm
+        run: sudo apt-get update && sudo apt-get install -y rpm zsync
 
       - name: Собрать AppImage, .deb и .rpm
         run: bash linux/packaging/build.sh
@@ -57,6 +57,7 @@ jobs:
           name: startpack-linux
           path: |
             linux/out/StartPack-x86_64.AppImage
+            linux/out/StartPack-x86_64.AppImage.zsync
             linux/out/*.deb
             linux/out/*.rpm
             linux/out/SHA256SUMS.txt
@@ -142,3 +143,14 @@ jobs:
           awk -v v="## $ver" '$0==v{on=1;next} /^## /{if(on)exit} on' linux/CHANGELOG.md > notes.md
           sed "s/{ver}/$ver/g" linux/packaging/release-install.md >> notes.md
           gh release create "$tag" pkg/* --title "Старт-пак для Linux $ver (бета)" --notes-file notes.md --latest=false --prerelease
+
+          # Один стабильный адрес метаданных для всех Linux-бет.
+          # В самом индексе указан версионный URL, поэтому EXE Windows не затрагивается.
+          index=pkg/StartPack-x86_64.AppImage.zsync
+          if gh release view linux-updates >/dev/null 2>&1; then
+            gh release upload linux-updates "$index" --clobber
+          else
+            gh release create linux-updates "$index" --target "$GITHUB_SHA" --latest=false --prerelease \
+              --title "Linux · индекс AppImageUpdate" \
+              --notes "Служебный файл для AppImageUpdate. Для установки скачайте AppImage из выпуска linux-v."
+          fi
