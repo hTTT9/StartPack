@@ -47,6 +47,7 @@ namespace StartPack
                     SaveCfg();
                     ApplyQuickPanel();
                 });
+                quickBar.MovedByUser=SaveCfg;
                 quickBar.Show();
             }
             quickBar.Recolor();
@@ -63,124 +64,199 @@ namespace StartPack
             int bits=cfg.QuickButtons & ((1<<Labels.Length)-1);
             return bits==0?7:bits;
         }
-        readonly int bits;
-        readonly bool docked;
-        readonly ToolTip tips = new ToolTip();
-        readonly Timer timer = new Timer { Interval=600 };
-        readonly int unit;
-        public bool Matches(Config cfg) { return cfg.QuickDock==docked && Mask(cfg)==bits; }
-        protected override bool ShowWithoutActivation { get { return true; } }
-        public QuickBar(Config cfg,Action[] actions,Action hide)
+        readonly Config cfg;
+        readonly string layout;
+        readonly Action[] actions;
+        readonly int[] keys;
+        readonly ToolTip tips=new ToolTip();
+        readonly Timer timer=new Timer {Interval=750};
+        readonly int cell,icon;
+        int hover=-1,pressed=-1;
+        Point down,origin;
+        bool dragging;
+        public Action MovedByUser;
+        static string LayoutKey(Config c) {
+            return string.Join("|",c.QuickDock,Mask(c),c.QuickScreen,c.QuickAnchor,c.QuickIcon,c.QuickGap,c.QuickTransparency,c.QuickColor);
+        }
+        public bool Matches(Config c){return LayoutKey(c)==layout;}
+        protected override bool ShowWithoutActivation {get{return true;}}
+        protected override CreateParams CreateParams {
+            get {var cp=base.CreateParams;cp.ExStyle|=0x80000|0x80;return cp;}
+        }
+        public QuickBar(Config c,Action[] handlers,Action hide)
         {
-            bits=Mask(cfg);
-            docked=cfg.QuickDock;
+            cfg=c;layout=LayoutKey(c);
+            actions=handlers.Concat(new[]{hide}).ToArray();
+            keys=Enumerable.Range(0,Labels.Length).Where(i=>(Mask(c)&(1<<i))!=0).Concat(new[]{Labels.Length}).ToArray();
             FormBorderStyle=FormBorderStyle.None;
-            ShowInTaskbar=false;
-            TopMost=true;
-            StartPosition=FormStartPosition.Manual;
+            ShowInTaskbar=false;TopMost=true;StartPosition=FormStartPosition.Manual;
             Text="Мини-панель Старт-пака";
-            using(var g=CreateGraphics()) unit=(int)Math.Round(36*g.DpiX/96);
-            int x=0;
-            if(!docked)
-            {
-                var grip=new Label {Text="⠿",TextAlign=ContentAlignment.MiddleCenter,Cursor=Cursors.SizeAll,Bounds=new Rectangle(0,0,unit/2,unit)};
-                Controls.Add(grip);
-                tips.SetToolTip(grip,"Перетащите панель");
-                Point offset=Point.Empty;
-                grip.MouseDown+=delegate(object sender,MouseEventArgs e){offset=e.Location;};
-                grip.MouseMove+=delegate(object sender,MouseEventArgs e){
-                    if(e.Button!=MouseButtons.Left)return;
-                    var pos=Cursor.Position;
-                    var bounds=Screen.FromPoint(pos).WorkingArea;
-                    Location=new Point(Math.Max(bounds.Left,Math.Min(bounds.Right-Width,pos.X-offset.X)),
-                        Math.Max(bounds.Top,Math.Min(bounds.Bottom-Height,pos.Y-offset.Y)));
-                };
-                x+=unit/2;
+            float scale;
+            using(var g=Graphics.FromHwnd(IntPtr.Zero))scale=g.DpiX/96f;
+            icon=c.QuickIcon==0?(int)(16*scale):Math.Max(12,Math.Min(32,c.QuickIcon));
+            cell=Math.Max(24,icon+(c.QuickGap==0?(int)(16*scale):Math.Max(4,Math.Min(36,c.QuickGap))));
+            ClientSize=new Size(cell*keys.Length,Math.Max(32,icon+10));
+            Cursor=Cursors.Hand;
+            Location=Target();
+            timer.Tick+=delegate {if(pressed<0)Place();};
+        }
+        protected override void OnShown(EventArgs e){base.OnShown(e);Recolor();timer.Start();}
+        protected override void OnMouseDown(MouseEventArgs e){
+            base.OnMouseDown(e);
+            if(e.Button!=MouseButtons.Left)return;
+            pressed=e.X/cell;origin=Location;down=PointToScreen(e.Location);dragging=false;Capture=true;
+        }
+        protected override void OnMouseMove(MouseEventArgs e){
+            base.OnMouseMove(e);
+            if(pressed>=0 && e.Button==MouseButtons.None)pressed=-1;
+            if(pressed>=0){
+                Point p=PointToScreen(e.Location);
+                int dx=p.X-down.X,dy=p.Y-down.Y;
+                if(!dragging && Math.Abs(dx)+Math.Abs(dy)<5)return;
+                dragging=true;
+                var area=MonitorArea().WorkingArea;
+                cfg.QuickX=origin.X+dx-AnchorX(area);
+                if(!cfg.QuickDock)cfg.QuickY=origin.Y+dy-(area.Bottom-Height-10);
+                Location=Target();
+                cfg.QuickX=Left-AnchorX(area);
+                if(!cfg.QuickDock)cfg.QuickY=Top-(area.Bottom-Height-10);
+                return;
             }
-            for(int i=0;i<Labels.Length;i++)
-                if((bits&(1<<i))!=0) { AddButton(x,unit,Symbols[i],Labels[i],actions[i]); x+=unit; }
-            AddButton(x,unit*2/3,"\uE711","Отключить мини-панель",hide);
-            ClientSize=new Size(x+unit*2/3,unit);
-            using(var shape=Gfx.Round(ClientRectangle,unit*.29f)) Region=new Region(shape);
+            int next=Math.Min(keys.Length-1,Math.Max(0,e.X/cell));
+            if(next==hover)return;
+            hover=next;
+            int k=keys[next];
+            tips.SetToolTip(this,(k==Labels.Length?"Отключить мини-панель":Labels[k])+" · Потяните для перемещения");
             Recolor();
-            Place();
-            if(docked) { timer.Tick+=delegate { Place(); }; timer.Start(); }
         }
-        void AddButton(int x,int width,string symbol,string label,Action action)
-        {
-            var b=new Button {FlatStyle=FlatStyle.Flat, Cursor=Cursors.Hand, AccessibleName=label,
-                Text=symbol,Font=new Font("Segoe MDL2 Assets",width==unit?11:8),UseVisualStyleBackColor=false,
-                Bounds=new Rectangle(x,0,width,unit)};
-            b.FlatAppearance.BorderSize=0;
-            b.Click+=delegate {action();};
-            tips.SetToolTip(b,label);
-            Controls.Add(b);
+        protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);hover=-1;Recolor();}
+        protected override void OnMouseUp(MouseEventArgs e){
+            base.OnMouseUp(e);
+            if(e.Button!=MouseButtons.Left || pressed<0)return;
+            int index=pressed;pressed=-1;Capture=false;
+            if(dragging){if(MovedByUser!=null)MovedByUser();return;}
+            if(ClientRectangle.Contains(e.Location)&&index==e.X/cell)actions[keys[index]]();
         }
-
+        Screen MonitorArea(){return Screen.AllScreens.FirstOrDefault(s=>s.DeviceName==cfg.QuickScreen)??Screen.PrimaryScreen;}
+        int AnchorX(Rectangle a){return cfg.QuickAnchor==1?a.Left+12:cfg.QuickAnchor==2?a.Left+(a.Width-Width)/2:a.Right-Width-12;}
         [StructLayout(LayoutKind.Sequential)]
-        struct Rect { public int Left,Top,Right,Bottom; }
-        [DllImport("user32.dll")] static extern IntPtr FindWindow(string cls,string title);
+        struct Rect { public int Left,Top,Right,Bottom; public Rectangle Bounds {get{return Rectangle.FromLTRB(Left,Top,Right,Bottom);}} }
         [DllImport("user32.dll")] static extern IntPtr FindWindowEx(IntPtr parent,IntPtr after,string cls,string title);
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window,out Rect bounds);
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
         [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point pt);
         [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h,int flag);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h,IntPtr order,int x,int y,int w,int height,uint flags);
-
-        void Place()
-        {
-            var area=Screen.PrimaryScreen.WorkingArea;
-            var target=new Point(area.Right-Width-10,area.Bottom-Height-10);
-            if(docked)
-            {
-                var shell=FindWindow("Shell_TrayWnd",null);
-                Rect bar,tray,apps,fg;
-                var screen=Screen.PrimaryScreen.Bounds;
-                var front=GetForegroundWindow();
-                if(front!=shell && front!=Handle && front!=FindWindow("Progman",null) &&
-                    front!=FindWindow("WorkerW",null) && GetWindowRect(front,out fg) && fg.Left<=screen.Left && fg.Top<=screen.Top &&
-                    fg.Right>=screen.Right && fg.Bottom>=screen.Bottom && fg.Bottom>area.Bottom)
-                {
-                    if(Visible) Hide();
-                    return;
-                }
-                if(shell!=IntPtr.Zero && GetWindowRect(shell,out bar) && bar.Bottom-bar.Top>=Height &&
-                    bar.Bottom-bar.Top<unit*3 && bar.Bottom<=screen.Bottom && bar.Top>=screen.Top &&
-                    GetWindowRect(FindWindowEx(shell,IntPtr.Zero,"TrayNotifyWnd",null),out tray) &&
-                    GetWindowRect(FindWindowEx(shell,IntPtr.Zero,"ReBarWindow32",null),out apps))
-                {
-                    int x=tray.Left-Width-unit/2, y=(bar.Top+bar.Bottom-Height)/2;
-                    bool free=x>=apps.Right+unit/2 && x>=bar.Left;
-                    for(int i=1;free && i<Width;i+=6)
-                    {
-                        var root=GetAncestor(WindowFromPoint(new Point(x+i,y+Height/2)),2);
-                        free=root==shell || root==Handle;
+        static int Clamp(int x,int min,int max){return Math.Max(min,Math.Min(x,max));}
+        IntPtr shell;
+        Point Target(){
+            var screen=MonitorArea();
+            var a=screen.WorkingArea;
+            int x=AnchorX(a)+Clamp(cfg.QuickX,-32000,32000);
+            int y=Clamp(cfg.QuickY,-32000,32000);
+            var fallback=new Point(Clamp(x,a.Left,a.Right-Width),Clamp(a.Bottom-Height-10+(cfg.QuickDock?0:y),a.Top,a.Bottom-Height));
+            shell=IntPtr.Zero;
+            if(!cfg.QuickDock)return fallback;
+            Rect r;
+            while((shell=FindWindowEx(IntPtr.Zero,shell,screen.Primary?"Shell_TrayWnd":"Shell_SecondaryTrayWnd",null))!=IntPtr.Zero){
+                if(!GetWindowRect(shell,out r)||!screen.Bounds.Contains(r.Bounds)||r.Bounds.Height<Height||r.Bounds.Height>150)continue;
+                var bar=r.Bounds;
+                int left=bar.Left+6,right=bar.Right-(screen.Primary?6:bar.Height*3);
+                var blocked=new System.Collections.Generic.List<Rectangle>();
+                foreach(string cls in new[]{"Start","ReBarWindow32","WorkerW","TrayNotifyWnd","TrayDummySearchControl"}){
+                    var child=FindWindowEx(shell,IntPtr.Zero,cls,null);
+                    if(child==IntPtr.Zero || !GetWindowRect(child,out r) || r.Bounds.Width<=0)continue;
+                    blocked.Add(Rectangle.Inflate(r.Bounds,12,0));
+                    // Windows 11 may exclude the search box and task view from ReBarWindow32.
+                    if(cls=="Start" && r.Left-bar.Left>bar.Height*2){
+                        blocked.Add(new Rectangle(bar.Left,bar.Top,bar.Height*4,bar.Height));
+                        blocked.Add(Rectangle.FromLTRB(r.Left-16,bar.Top,bar.Right-(r.Left-bar.Left)+16,bar.Bottom));
                     }
-                    if(free) target=new Point(x,y);
                 }
-                if(!Visible && timer.Enabled) Show();
+                IntPtr hub=IntPtr.Zero;
+                while((hub=FindWindowEx(IntPtr.Zero,hub,"BatteryHub.Taskbar.Strip",null))!=IntPtr.Zero)
+                    if(IsWindowVisible(hub)&&GetWindowRect(hub,out r))blocked.Add(Rectangle.Inflate(r.Bounds,8,0));
+                int best=int.MaxValue;
+                Point result=fallback;
+                int top=Clamp(bar.Top+(bar.Height-Height)/2+y,bar.Top,bar.Bottom-Height);
+                foreach(var obstacle in blocked.Where(b=>b.IntersectsWith(bar)).OrderBy(b=>b.Left)
+                    .Concat(new[]{new Rectangle(right,bar.Top,1,1)})){
+                    int end=Math.Min(right,obstacle.Left);
+                    if(end-left>=Width){
+                        int candidate=Clamp(x,left,end-Width);
+                        if(Math.Abs(candidate-x)<best){best=Math.Abs(candidate-x);result=new Point(candidate,top);}
+                    }
+                    left=Math.Max(left,obstacle.Right);
+                }
+                return result;
             }
-            if(Location!=target) Location=target;
-            if(docked && Visible && !ContainsFocus && Bounds.IntersectsWith(new Rectangle(area.Left,area.Bottom,area.Width,unit*3)))
-            {
-                var top=GetAncestor(WindowFromPoint(new Point(Left+Width/2,Top+Height/2)),2);
-                if(top==FindWindow("Shell_TrayWnd",null)) SetWindowPos(Handle,new IntPtr(-1),0,0,0,0,0x13);
-            }
+            return fallback;
         }
-        public void Recolor()
-        {
+        void Place(){
+            var pos=Target();
+            Rect fg;
+            var front=GetForegroundWindow();
+            var screen=MonitorArea();
+            if(cfg.QuickDock && front!=Handle && front!=shell && front!=FindWindowEx(IntPtr.Zero,IntPtr.Zero,"Progman",null)
+                && front!=FindWindowEx(IntPtr.Zero,IntPtr.Zero,"WorkerW",null)
+                && GetWindowRect(front,out fg)&&fg.Bounds.Contains(screen.Bounds)&&screen.Bounds!=screen.WorkingArea){
+                if(Visible)Hide();return;
+            }
+            if(!Visible)Show();
+            if(Location!=pos)Location=pos;
+            if(shell!=IntPtr.Zero && GetAncestor(WindowFromPoint(new Point(Left+Width/2,Top+Height/2)),2)==shell)
+                SetWindowPos(Handle,new IntPtr(-1),0,0,0,0,0x13);
+        }
+        [DllImport("user32.dll")] static extern bool UpdateLayeredWindow(IntPtr h,IntPtr dst,ref Point pos,ref Size size,IntPtr src,ref Point zero,int key,ref int blend,int flags);
+        [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
+        [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc,IntPtr obj);
+        [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
+        [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
+        public void Recolor(){
+            if(!IsHandleCreated||IsDisposed)return;
             var t=Theme.Current;
-            BackColor=t.Surface;
-            foreach(Control c in Controls)
-            {
-                c.ForeColor=c.Text==Glyph.Play?t.Accent:t.TextDim;
-                var b=c as Button;
-                if(b!=null)b.FlatAppearance.MouseOverBackColor=t.SurfaceHover;
+            var bg=cfg.QuickColor==0?t.Surface:Color.FromArgb(cfg.QuickColor);
+            int alpha=Math.Max(1,255-Clamp(cfg.QuickTransparency,0,100)*255/100);
+            bool dark=bg.GetBrightness()<.55f;
+            using(var bmp=new Bitmap(Width,Height,System.Drawing.Imaging.PixelFormat.Format32bppPArgb)){
+                using(var g=Graphics.FromImage(bmp))
+                using(var font=new Font("Segoe MDL2 Assets",icon,GraphicsUnit.Pixel))
+                using(var format=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap}){
+                    g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                    // Keep the entire button clickable even when the background is invisible.
+                    g.Clear(Color.FromArgb(1,0,0,0));
+                    using(var path=Gfx.Round(ClientRectangle,Height*.3f))
+                    using(var fill=new SolidBrush(Color.FromArgb(alpha,bg)))g.FillPath(fill,path);
+                    for(int i=0;i<keys.Length;i++){
+                        int k=keys[i];
+                        var box=new Rectangle(i*cell,0,cell,Height);
+                        Color ink=dark?Color.White:Color.FromArgb(24,30,40);
+                        if(k==1 && Math.Abs(t.Accent.GetBrightness()-bg.GetBrightness())>.32f)ink=t.Accent;
+                        if(i==hover)using(var b=new SolidBrush(Color.FromArgb(65,ink)))g.FillEllipse(b,box.X+(cell-Height+4)/2,2,Height-4,Height-4);
+                        string glyph=k==Labels.Length?"\uE711":Symbols[k];
+                        if(alpha<180){
+                            ink=Color.White;
+                            using(var pen=new SolidBrush(Color.FromArgb(200,0,0,0)))
+                                foreach(var p in new[]{new Point(1,0),new Point(-1,0),new Point(0,1),new Point(0,-1)}){
+                                    var copy=box;copy.Offset(p);g.DrawString(glyph,font,pen,copy,format);
+                                }
+                        }
+                        using(var brush=new SolidBrush(ink))g.DrawString(glyph,font,brush,box,format);
+                    }
+                }
+                var dc=CreateCompatibleDC(IntPtr.Zero);
+                var handle=bmp.GetHbitmap(Color.FromArgb(0));
+                var old=SelectObject(dc,handle);
+                try {
+                    var pt=Location;var size=Size;var zero=Point.Empty;int blend=0x01ff0000;
+                    UpdateLayeredWindow(Handle,IntPtr.Zero,ref pt,ref size,dc,ref zero,0,ref blend,2);
+                } finally { SelectObject(dc,old);DeleteObject(handle);DeleteDC(dc); }
             }
         }
-        protected override void Dispose(bool disposing)
-        {
-            if(disposing) {timer.Dispose();tips.Dispose();}
+        protected override void Dispose(bool disposing){
+            if(disposing){timer.Dispose();tips.Dispose();}
             base.Dispose(disposing);
         }
     }

@@ -18,8 +18,8 @@ using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("Старт-пак")]
 [assembly: System.Reflection.AssemblyProduct("Старт-пак")]
-[assembly: System.Reflection.AssemblyVersion("4.0.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("4.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("3.9.7.0")]
+[assembly: System.Reflection.AssemblyFileVersion("3.9.7.0")]
 
 namespace StartPack
 {
@@ -180,6 +180,14 @@ namespace StartPack
         public bool QuickPanel { get; set; }
         public bool QuickDock { get; set; }
         public int QuickButtons { get; set; }
+        public string QuickScreen { get; set; }
+        public int QuickAnchor { get; set; } // 0 right, 1 left, 2 center
+        public int QuickX { get; set; }
+        public int QuickY { get; set; }
+        public int QuickIcon { get; set; }
+        public int QuickGap { get; set; }
+        public int QuickTransparency { get; set; }
+        public int QuickColor { get; set; }
         public int AccentRgb { get; set; }
         public int CardSize { get; set; }
         public int CardText { get; set; }
@@ -287,7 +295,7 @@ namespace StartPack
         public const string Title = "Старт-пак";
         public const string IpsetNone = "203.0.113.113/32";
         public const int ConfigVersion = 7;
-        public const string Version = "4.0.0";
+        public const string Version = "3.9.7";
 
         public static bool FirstRun;
 
