@@ -178,6 +178,8 @@ namespace StartPack
         public bool ReduceMotion { get; set; }
         public int BackgroundRgb { get; set; }
         public bool QuickPanel { get; set; }
+        public bool QuickDock { get; set; }
+        public int QuickButtons { get; set; }
         public int AccentRgb { get; set; }
         public int CardSize { get; set; }
         public int CardText { get; set; }

@@ -82,13 +82,37 @@ namespace StartPack
             clear.Click+=delegate {cfg.BackgroundRgb=0;update();};
             backgrounds.Controls.Add(clear);
             page.Controls.Add(backgrounds);
-            row("Мини-панель",new[]{"Выкл","Вкл"},()=>cfg.QuickPanel?1:0,i=>cfg.QuickPanel=i==1);
+            row("Мини-панель",new[]{"Выкл","Плавающая","На панели задач"},
+                ()=>!cfg.QuickPanel?0:cfg.QuickDock?2:1,i=>{cfg.QuickPanel=i!=0; cfg.QuickDock=i==2;});
+            var choose=new FlatBtn("Кнопки…",BtnKind.Secondary,null){Compact=true};
+            choose.Fit();
+            page.Controls[page.Controls.Count-1].Controls.Add(choose);
+            choose.Click+=delegate {
+                using(var dialog=new Form {Text="Кнопки мини-панели",StartPosition=FormStartPosition.CenterParent,
+                    FormBorderStyle=FormBorderStyle.FixedDialog, MaximizeBox=false,MinimizeBox=false,
+                    ClientSize=new Size(S(350),S(322)),BackColor=Theme.Current.Bg,ForeColor=Theme.Current.Text,Font=Font})
+                {
+                    int mask=QuickBar.Mask(cfg);
+                    var ok=new FlatBtn("Готово",BtnKind.Primary,null){DialogResult=DialogResult.OK};
+                    ok.Fit(); ok.Location=new Point(dialog.ClientSize.Width-ok.Width-S(18),S(265));
+                    for(int i=0;i<QuickBar.Labels.Length;i++)
+                    {
+                        int bit=1<<i;
+                        var box=new CheckBox {Text=QuickBar.Labels[i],Checked=(mask&bit)!=0,AutoSize=true,
+                            Location=new Point(S(20),S(16+i*35)),ForeColor=Theme.Current.Text};
+                        box.CheckedChanged+=delegate {mask=box.Checked?mask|bit:mask&~bit;ok.Enabled=mask!=0;};
+                        dialog.Controls.Add(box);
+                    }
+                    dialog.Controls.Add(ok);dialog.AcceptButton=ok;
+                    if(dialog.ShowDialog(this)==DialogResult.OK){cfg.QuickButtons=mask;update();}
+                }
+            };
             preview.Style(cfg);
             page.Controls.Add(preview);
             var reset=new FlatBtn("Вернуть стандартное оформление",BtnKind.Secondary,Glyph.Reset){Compact=true};reset.Fit();
             reset.Click+=delegate {
                 cfg.Compact=true; cfg.Tiles=cfg.ReduceMotion=cfg.HideNetwork=false;
-                cfg.CardSize=cfg.CardText=cfg.Corners=cfg.AccentRgb=cfg.BackgroundRgb=0; cfg.QuickPanel=false;
+                cfg.CardSize=cfg.CardText=cfg.Corners=cfg.AccentRgb=cfg.BackgroundRgb=0; cfg.QuickPanel=cfg.QuickDock=false; cfg.QuickButtons=0;
                 Theme.AccentRgb=0;
                 SetTheme("dark");update();
             };
