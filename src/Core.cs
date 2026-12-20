@@ -404,7 +404,7 @@ namespace StartPack
                     {
                         it.Special = "spotify";
                         it.SpotifyCheckHosts = true;
-                        it.HostsFixDir = HostsFix.Find() ?? "";
+                        if (string.IsNullOrWhiteSpace(it.HostsFixDir)) it.HostsFixDir = HostsFix.Find() ?? "";
                     }
                 }
                 if (!c.Items.Any(i => i.Special == "spotify"))

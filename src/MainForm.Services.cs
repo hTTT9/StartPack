@@ -42,6 +42,25 @@ namespace StartPack
                 case "zapretsvc":
                     await ZapretTakeOver(it);
                     break;
+                case "hostspath":
+                    using (var pick = new OpenFileDialog {
+                        Title = "Выберите скрипт из доверенной папки SpotifyHostsFix",
+                        Filter = HostsFix.Script + "|" + HostsFix.Script, CheckFileExists = true })
+                    {
+                        if (pick.ShowDialog(this) != DialogResult.OK) break;
+                        string folder = Path.GetDirectoryName(pick.FileName);
+                        if (!Path.GetFileName(pick.FileName).Equals(HostsFix.Script, StringComparison.OrdinalIgnoreCase)
+                            || !HostsFix.Valid(folder))
+                        {
+                            MessageBox.Show(this, "Выберите файл " + HostsFix.Script, "SpotifyHostsFix");
+                            break;
+                        }
+                        it.HostsFixDir = folder;
+                        it.HostsState = it.HostsIp = "";
+                        SaveCfg();
+                        RefreshState();
+                    }
+                    break;
                 case "checkhosts":
                     await CheckHosts(it, true);
                     break;

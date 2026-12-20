@@ -268,7 +268,7 @@ namespace StartPack
             var g = new Geo();
             int w = Width - (HasBar ? S(12) : 0);
             g.Card = new Rectangle(0, CardTop(i) - scroll, w - 1, CardH);
-            var quick = ci.Chips.Where(c => c.Key=="checkhosts" || c.Key=="fixhosts" ||
+            var quick = ci.Chips.Where(c => c.Key=="hostspath" || c.Key=="checkhosts" || c.Key=="fixhosts" ||
                 c.Key=="vpnserver" || c.Key=="connect" || c.Key=="disconnect").ToList();
             if (Tiles)
             {
@@ -639,6 +639,7 @@ namespace StartPack
             if (part != null && part.StartsWith("section:"))
                 return "Нажмите для настройки порядка, цвета и значка.\nПорядок разделов — это и порядок «Запустить всё».";
             if (it == null) return null;
+            if (part=="chip:hostspath") return "Не найден Spotify-Hosts-Update.ps1. Выберите файл из доверенной папки SpotifyHostsFix.";
             if (part=="chip:checkhosts") return "Проверить hosts для Spotify";
             if (part=="chip:fixhosts") return "Починить hosts. Потребуются права администратора. Открытый Spotify перезапустится.";
             if (part=="chip:vpnserver") return "Выбрать сервер VPN";

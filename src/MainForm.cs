@@ -618,6 +618,9 @@ namespace StartPack
                 }
             }
 
+            else if (it.Special == "spotify" && !it.Busy)
+                ci.Chips.Add(new KeyValuePair<string, string>("hostspath", "Указать фикс"));
+
             if (downloads.ContainsKey(it)) ci.Chips.Add(new KeyValuePair<string, string>("cancel", "Отменить"));
             if (it.Watch) detail.Add("автоперезапуск");
             string entry;
