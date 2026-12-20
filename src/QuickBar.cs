@@ -9,6 +9,15 @@ namespace StartPack
     public partial class MainForm
     {
         QuickBar quickBar;
+        internal void PreviewPanel(Config draft)
+        {
+            if(quickBar!=null){quickBar.Dispose();quickBar=null;}
+            if(draft==null){ApplyQuickPanel();return;}
+            if(draft.QuickButtons==0)return;
+            quickBar=new QuickBar(draft,Enumerable.Repeat<Action>(delegate{},QuickBar.Labels.Length).ToArray(),delegate{});
+            quickBar.Enabled=false;
+            quickBar.Show();
+        }
         void ApplyQuickPanel()
         {
             if (quickBar != null && (!cfg.QuickPanel || quickBar.IsDisposed || !quickBar.Matches(cfg)))
@@ -64,6 +73,18 @@ namespace StartPack
             int bits=cfg.QuickButtons & ((1<<Labels.Length)-1);
             return bits==0?7:bits;
         }
+        public static int[] Order(Config c)
+        {
+            return (c.QuickOrder??new int[0]).Concat(Enumerable.Range(0,Labels.Length))
+                .Where(i=>i>=0 && i<Labels.Length).Distinct().ToArray();
+        }
+        public static void MoveSlot(int[] list,int from,int to)
+        {
+            int value=list[from];
+            if(from<to)Array.Copy(list,from+1,list,from,to-from);
+            if(from>to)Array.Copy(list,to,list,to+1,from-to);
+            list[to]=value;
+        }
         readonly Config cfg;
         readonly string layout;
         readonly Action[] actions;
@@ -73,10 +94,11 @@ namespace StartPack
         readonly int cell,icon;
         int hover=-1,pressed=-1;
         Point down,origin;
-        bool dragging;
+        bool dragging,reorder;
+        int dragIndex;
         public Action MovedByUser;
         static string LayoutKey(Config c) {
-            return string.Join("|",c.QuickDock,Mask(c),c.QuickScreen,c.QuickAnchor,c.QuickIcon,c.QuickGap,c.QuickTransparency,c.QuickColor);
+            return string.Join("|",c.QuickDock,Mask(c),string.Join(",",Order(c)),c.QuickScreen,c.QuickAnchor,c.QuickIcon,c.QuickGap,c.QuickTransparency,c.QuickColor);
         }
         public bool Matches(Config c){return LayoutKey(c)==layout;}
         protected override bool ShowWithoutActivation {get{return true;}}
@@ -87,7 +109,7 @@ namespace StartPack
         {
             cfg=c;layout=LayoutKey(c);
             actions=handlers.Concat(new[]{hide}).ToArray();
-            keys=Enumerable.Range(0,Labels.Length).Where(i=>(Mask(c)&(1<<i))!=0).Concat(new[]{Labels.Length}).ToArray();
+            keys=Order(c).Where(i=>(Mask(c)&(1<<i))!=0).Concat(new[]{Labels.Length}).ToArray();
             FormBorderStyle=FormBorderStyle.None;
             ShowInTaskbar=false;TopMost=true;StartPosition=FormStartPosition.Manual;
             Text="Мини-панель Старт-пака";
@@ -104,7 +126,7 @@ namespace StartPack
         protected override void OnMouseDown(MouseEventArgs e){
             base.OnMouseDown(e);
             if(e.Button!=MouseButtons.Left)return;
-            pressed=e.X/cell;origin=Location;down=PointToScreen(e.Location);dragging=false;Capture=true;
+            pressed=e.X/cell;dragIndex=pressed;reorder=pressed<keys.Length-1 && (ModifierKeys&Keys.Control)!=0;origin=Location;down=PointToScreen(e.Location);dragging=false;Capture=true;
         }
         protected override void OnMouseMove(MouseEventArgs e){
             base.OnMouseMove(e);
@@ -114,6 +136,15 @@ namespace StartPack
                 int dx=p.X-down.X,dy=p.Y-down.Y;
                 if(!dragging && Math.Abs(dx)+Math.Abs(dy)<5)return;
                 dragging=true;
+                if(reorder){
+                    int nextSlot=Clamp(e.X/cell,0,keys.Length-2);
+                    if(nextSlot!=dragIndex){
+                        MoveSlot(keys,dragIndex,nextSlot);
+                        hover=dragIndex=nextSlot;
+                        Recolor();
+                    }
+                    return;
+                }
                 var area=MonitorArea().WorkingArea;
                 cfg.QuickX=origin.X+dx-AnchorX(area);
                 if(!cfg.QuickDock)cfg.QuickY=origin.Y+dy-(area.Bottom-Height-10);
@@ -126,7 +157,7 @@ namespace StartPack
             if(next==hover)return;
             hover=next;
             int k=keys[next];
-            tips.SetToolTip(this,(k==Labels.Length?"Отключить мини-панель":Labels[k])+" · Потяните для перемещения");
+            tips.SetToolTip(this,(k==Labels.Length?"Отключить мини-панель":Labels[k])+" · Потяните для перемещения, с Ctrl — для перестановки");
             Recolor();
         }
         protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);hover=-1;Recolor();}
@@ -134,7 +165,16 @@ namespace StartPack
             base.OnMouseUp(e);
             if(e.Button!=MouseButtons.Left || pressed<0)return;
             int index=pressed;pressed=-1;Capture=false;
-            if(dragging){if(MovedByUser!=null)MovedByUser();return;}
+            if(dragging){
+                if(reorder){
+                    var order=Order(cfg);
+                    int n=0;
+                    for(int i=0;i<order.Length;i++)if((Mask(cfg)&(1<<order[i]))!=0)order[i]=keys[n++];
+                    cfg.QuickOrder=order;
+                }
+                if(MovedByUser!=null)MovedByUser();
+                return;
+            }
             if(ClientRectangle.Contains(e.Location)&&index==e.X/cell)actions[keys[index]]();
         }
         Screen MonitorArea(){return Screen.AllScreens.FirstOrDefault(s=>s.DeviceName==cfg.QuickScreen)??Screen.PrimaryScreen;}

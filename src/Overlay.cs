@@ -81,15 +81,24 @@ namespace StartPack
         [DllImport("user32.dll")]
         static extern int SetWindowLong(IntPtr h, int i, int v);
 
+        [DllImport("user32.dll")]
+        static extern bool SetLayeredWindowAttributes(IntPtr hwnd, uint key, byte alpha, uint flags);
+        byte overlayAlpha=255;
+        void SyncAlpha()
+        {
+            if (IsHandleCreated) SetLayeredWindowAttributes(Handle,0,overlayAlpha,2);
+        }
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
+            SyncAlpha();
             try { int round = 2; DwmSetWindowAttribute(Handle, 33, ref round, 4); } catch { }   // скруглённые углы (Windows 11)
         }
 
         public void Apply(Config c)
         {
-            Opacity = Math.Max(0.2, Math.Min(1.0, c.OverlayOpacity / 100.0));
+            overlayAlpha=(byte)Math.Round(Math.Max(20,Math.Min(100,c.OverlayOpacity))*2.55);
+            SyncAlpha();
             float nk = Math.Max(0.7f, Math.Min(1.6f, c.OverlayScale / 100f));
             if (Math.Abs(nk - k) > 0.001f)
             {

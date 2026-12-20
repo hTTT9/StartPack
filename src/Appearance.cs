@@ -89,8 +89,13 @@ namespace StartPack
             choose.Fit(); choose.Width=S(99);choose.Margin=new Padding(0);
             page.Controls[page.Controls.Count-1].Controls.Add(choose);
             choose.Click+=delegate {
-                using(var dialog=new QuickOptions(cfg))
-                    if(dialog.ShowDialog(this)==DialogResult.OK) update();
+                var main=Owner as MainForm;
+                bool accepted=false;
+                try {
+                    using(var dialog=new QuickOptions(cfg,main==null?null:new Action<Config>(main.PreviewPanel)))
+                    accepted=dialog.ShowDialog(this)==DialogResult.OK;
+                } finally { if(main!=null)main.PreviewPanel(null); }
+                if(accepted)update();
             };
             preview.Style(cfg);
             page.Controls.Add(preview);

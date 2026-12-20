@@ -45,11 +45,11 @@ namespace StartPack
             t.Controls.Add(Sec("ВИД"));
             t.Controls.Add(Choice(new[] { "Мелкий", "Обычный", "Крупный" }, new[] { "85", "100", "120" },
                 cfg.OverlayScale.ToString(), v => cfg.OverlayScale = int.Parse(v)));
-            Label op = Lbl("Прозрачность: " + cfg.OverlayOpacity + "%", "");
+            Label op = Lbl("Непрозрачность: " + cfg.OverlayOpacity + "%", "");
             op.Margin = new Padding(0, S(8), 0, S(2));
             t.Controls.Add(op);
             var slider = new Slider(20, 100, cfg.OverlayOpacity) { Margin = new Padding(0, 0, 0, S(6)) };
-            slider.ValueChanged += delegate { cfg.OverlayOpacity = slider.Value; op.Text = "Прозрачность: " + slider.Value + "%"; Changed(); };
+            slider.ValueChanged += delegate { cfg.OverlayOpacity = slider.Value; op.Text = "Непрозрачность: " + slider.Value + "%"; Changed(); };
             t.Controls.Add(slider);
             AddToggle(t, "Пропускать клики сквозь оверлей", "Не мешает работать в окнах под ним. Но кнопки и перетаскивание тогда не работают.", cfg.OverlayClickThrough, on => cfg.OverlayClickThrough = on);
 

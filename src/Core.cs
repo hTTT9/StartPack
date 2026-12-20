@@ -180,6 +180,7 @@ namespace StartPack
         public bool QuickPanel { get; set; }
         public bool QuickDock { get; set; }
         public int QuickButtons { get; set; }
+        public int[] QuickOrder { get; set; }
         public string QuickScreen { get; set; }
         public int QuickAnchor { get; set; } // 0 right, 1 left, 2 center
         public int QuickX { get; set; }
