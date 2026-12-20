@@ -8,7 +8,7 @@ using Avalonia.Platform.Storage;
 
 namespace StartPack.Linux;
 
-public static class Dialogs
+public static partial class Dialogs
 {
     static Control Sep() => new Border { Height = 1, Background = Pal.Border, Margin = new Thickness(0, 4) };
     static TextBlock Section(string s) => Ui.Text(s, 12, Pal.TextDim, FontWeight.SemiBold);
@@ -84,27 +84,36 @@ public static class Dialogs
     public static async Task Settings(Window owner, Engine e)
     {
         var c = e.Cfg;
+        var main=(MainWindow)owner;
+        void Live(){e.Save();main.ApplyLook();}
         var p = new StackPanel { Spacing = 14 };
         p.Children.Add(Ui.Text("Настройки", 20, weight: FontWeight.SemiBold));
 
         p.Children.Add(Section("ТЕМА"));
         p.Children.Add(Choice(new[] { "Тёмная", "Светлая", "Как в системе" }, new[] { "dark", "light", "system" }, c.Theme, v =>
         {
-            c.Theme = v; e.Save();
+            c.Theme = v; Live();
         }));
-        p.Children.Add(Ui.Text("Оформление изменится после закрытия настроек.", 12.5, Pal.TextDim));
+        p.Children.Add(Ui.Text("Изменения сразу видны в главном окне. Введите свой цвет в формате #RRGGBB.", 12.5, Pal.TextDim));
         p.Children.Add(Section("ОФОРМЛЕНИЕ"));
-        p.Children.Add(Choice(new[] { "По умолчанию", "Синий", "Мята", "Фиолетовый" }, new[] { "auto", "blue", "mint", "purple" }, c.Accent, v => { c.Accent = v; e.Save(); }));
+        p.Children.Add(ColorRow("Акцент",c.Accent,v=>{c.Accent=v??"auto";Live();}));
+        p.Children.Add(ColorRow("Фон",c.Background,v=>{c.Background=v;Live();}));
+        p.Children.Add(ColorRow("Запущены",c.ActiveColor,v=>{c.ActiveColor=v;Live();}));
+        p.Children.Add(ColorRow("Остановлены",c.IdleColor,v=>{c.IdleColor=v;Live();}));
+        var panelButton=Ui.Btn("Настроить мини-панель…");
+        panelButton.Click+=async (_,_)=>await PanelSettings(main,e,(Window)TopLevel.GetTopLevel(panelButton));
+        p.Children.Add(Field("Мини-панель",panelButton));
+        p.Children.Add(Number("Оверлей, %",c.OverlayOpacity,20,100,v=>{c.OverlayOpacity=v;Live();}));
         void SizeRow(string title, int current, Action<int> change)
         {
             var line = new Grid { ColumnDefinitions = new("145,*") };
             line.Children.Add(Ui.Text(title));
-            var choices = Choice(new[] { "Обычный", "Крупный", "Ещё крупнее" }, new[] { "0", "1", "2" }, current.ToString(), v => { change(int.Parse(v)); e.Save(); });
+            var choices = Choice(new[] { "Обычный", "Крупный", "Ещё крупнее" }, new[] { "0", "1", "2" }, current.ToString(), v => { change(int.Parse(v)); Live(); });
             Grid.SetColumn(choices, 1); line.Children.Add(choices); p.Children.Add(line);
         }
         SizeRow("Размер текста", c.TextSize, v => c.TextSize = v);
         SizeRow("Размер карточек", c.CardSize, v => c.CardSize = v);
-        p.Children.Add(Choice(new[] { "Прямые углы", "Скруглённые", "Округлые" }, new[] { "0", "12", "20" }, c.Radius.ToString(), v => { c.Radius = int.Parse(v); e.Save(); }));
+        p.Children.Add(Choice(new[] { "Прямые углы", "Скруглённые", "Округлые" }, new[] { "0", "12", "20" }, c.Radius.ToString(), v => { c.Radius = int.Parse(v); Live(); }));
         var reset = Ui.Btn("Сбросить оформление");
         p.Children.Add(reset);
 
@@ -141,7 +150,7 @@ public static class Dialogs
         reset.Click += (_, _) =>
         {
             c.Theme = "system"; c.View = "compact"; c.Accent = "auto"; c.TextSize = c.CardSize = 0;
-            c.Radius = 12; c.ShowConnection = true; e.Save(); w.Close();
+            c.Background=c.ActiveColor=c.IdleColor=null;c.Panel=new();c.OverlayOpacity=90;c.Radius = 12; c.ShowConnection = true; e.Save(); w.Close();
         };
         var done = Ui.Btn("Готово", Kind.Primary);
         done.HorizontalAlignment = HorizontalAlignment.Right;

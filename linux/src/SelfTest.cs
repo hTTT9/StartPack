@@ -215,6 +215,10 @@ public static class Shots
             };
             Pal.Apply(Application.Current!, theme);
             var e = new Engine(App.Cfg);
+            foreach(var app in App.Cfg.Items.Where(i=>i.Kind is "telegram" or "discord" or "tgws")){
+                var name=app.Process.Split(',')[0].Trim();
+                e.Procs.Add(new ProcInfo(70000+e.Procs.Count,name,name,name));
+            }
             foreach (var t in e.Net) { t.State = "ok"; t.Ms = t.Name switch { "YouTube" => 51, "Discord" => 43, "Spotify" => 72, _ => -1 }; }
             foreach (var mode in new[] { "compact", "list", "tiles" })
             {
@@ -228,6 +232,11 @@ public static class Shots
                     var settings = w.OwnedWindows.Single();
                     Save(settings, Path.Combine(dir, "settings-" + theme + ".png"));
                     settings.Close();
+                    Dispatcher.UIThread.RunJobs();
+                    var panelTask=Dialogs.PanelSettings(w,e);
+                    var panelSettings=w.OwnedWindows.Single();
+                    Save(panelSettings,Path.Combine(dir,"panel-"+theme+".png"));
+                    panelSettings.Close();
                     Dispatcher.UIThread.RunJobs();
                 }
                 w.Width = 700; w.Height = 520;
@@ -275,6 +284,14 @@ public static class Shots
         var scroll = w.GetVisualDescendants().OfType<ScrollViewer>().First(x => x.Extent.Height > x.Viewport.Height);
         scroll.ScrollToEnd(); Frame();
         if (scroll.Offset.Y <= 0) throw new Exception("Прокрутка");
+        c.Background="#472B39";c.ActiveColor="#268FFE";c.IdleColor="#982299";c.Accent="#8181FF";
+        c.Panel.Enabled=true;c.Panel.Transparency=100;c.Panel.Order=new[]{4,4,0,-1};c.Panel.Visible=new(){4,2};
+        c.Panel.Hidden.Add(c.Items[0].Id);c.NormalizeLayout();c.Panel.Move(0,1);
+        if(c.Panel.Order.Length!=6||c.Panel.Order[1]!=4||!c.Panel.Hidden.Contains(c.Items[0].Id))throw new Exception("Порядок кнопок");
+        w.ApplyLook();Frame();
+        if(!ReferenceEquals(w.Background,Pal.Bg))throw new Exception("Цвет фона");
+        c.Panel.Enabled=false;w.UpdatePanel();Frame();
+        Console.WriteLine("PASS  Мини-панель, прозрачность, порядок кнопок и цвета");
         w.Close();
         Console.WriteLine("PASS  Прокрутка");
         Console.WriteLine("PASS  Перенос мышью, Ctrl+F, поиск, Esc");

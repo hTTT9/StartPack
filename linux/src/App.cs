@@ -78,7 +78,7 @@ public class App : Application
     {
         Styles.Add(new FluentTheme());
         Cfg ??= Store.Load();
-        Pal.Apply(this, Cfg.Theme, Cfg.Accent);
+        Pal.Apply(this, Cfg.Theme, Cfg.Accent, Cfg);
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -102,7 +102,26 @@ public static class Pal
 
     static IBrush B(uint rgb) => new SolidColorBrush(Color.FromUInt32(0xFF000000 | rgb));
 
-    public static void Apply(Application app, string mode, string accentName = "auto")
+    public static bool Custom(string value) => value?.Length==7 && value[0]=='#' && Color.TryParse(value,out _);
+    public static SolidColorBrush Brush(string hex) => new(Color.Parse(hex));
+    static double Lum(IBrush brush)
+    {
+        var c=((SolidColorBrush)brush).Color;
+        static double F(double v)=>v<=.04045?v/12.92:Math.Pow((v+.055)/1.055,2.4);
+        return .2126*F(c.R/255d)+.7152*F(c.G/255d)+.0722*F(c.B/255d);
+    }
+    public static IBrush Readable(IBrush ink,IBrush surface)
+    {
+        double b=Lum(surface);
+        var target=B(b>.18?0u:0xffffffu);
+        for(int i=0;i<32;i++){
+            double v=Lum(ink);
+            if((Math.Max(v,b)+.05)/(Math.Min(v,b)+.05)>=4.5)return ink;
+            ink=Ui.Mix(ink,target,.12);
+        }
+        return target;
+    }
+    public static void Apply(Application app, string mode, string accentName = "auto", Config config=null)
     {
         Avalonia.Platform.PlatformThemeVariant? system = null;
         if (mode == "system")
@@ -122,6 +141,21 @@ public static class Pal
             Text = B(0x13233D); TextDim = B(0x425675); TextFaint = B(0x536A89);
             Accent = B(0x095CCB); AccentHover = B(0x064CA9); OnAccent = B(0xFFFFFF);
             Green = B(0x08775C); Red = B(0xB91C1C); Amber = B(0xB45309); Blue = B(0x2563EB); Track = B(0xBCC3CC);
+        }
+        if(Custom(config?.Background)){
+            Bg=Brush(config.Background);
+            var target=B(Dark?0u:0xffffffu);
+            for(int i=0;i<60 && (Dark?Lum(Bg)>.035:Lum(Bg)<.78);i++)Bg=Ui.Mix(Bg,target,.08);
+            var contrast=B(Dark?0xffffffu:0u);
+            Surface=Ui.Mix(Bg,contrast,Dark?.065:.045);
+            SurfaceAlt=Ui.Mix(Surface,contrast,.09);
+            SurfaceHover=Ui.Mix(Surface,contrast,.06);
+            Border=Ui.Mix(Surface,contrast,.13);
+        }
+        if(Custom(accentName)){
+            Accent=Readable(Brush(accentName),Surface);
+            OnAccent=B(Lum(Accent)>.18?0u:0xffffffu);
+            AccentHover=Ui.Mix(Accent,B(Dark?0xffffffu:0u),.12);
         }
         if (accentName is "blue" or "mint" or "purple")
         {

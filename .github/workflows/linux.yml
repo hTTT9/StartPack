@@ -26,7 +26,10 @@ jobs:
           dotnet-version: '8.0.x'
 
       - name: Инструменты для пакетов
-        run: sudo apt-get update && sudo apt-get install -y rpm zsync
+        run: sudo apt-get update && sudo apt-get install -y rpm zsync appstream
+
+      - name: Проверить AppStream
+        run: appstreamcli validate --no-net linux/packaging/*.metainfo.xml
 
       - name: Собрать AppImage, .deb и .rpm
         run: bash linux/packaging/build.sh
@@ -83,7 +86,7 @@ jobs:
             kind: deb
           - image: ubuntu:24.04
             kind: deb
-          - image: fedora:41
+          - image: fedora:44
             kind: rpm
           - image: rockylinux:9
             kind: rpm
@@ -108,6 +111,7 @@ jobs:
           test -x /opt/startpack/startpack
           test -L /usr/bin/startpack
           test -f /usr/share/applications/startpack.desktop
+          test -s /usr/share/metainfo/io.github.hTTT9.StartPack.metainfo.xml
           startpack --version
 
       - name: Самопроверка

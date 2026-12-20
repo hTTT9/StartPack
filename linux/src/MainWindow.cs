@@ -37,6 +37,7 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             timer.Stop();
+            panel?.Close();
             overlay?.Close();
             e.Changed -= Changed;
             e.Status -= Message;
@@ -188,6 +189,7 @@ public partial class MainWindow : Window
     async Task Startup()
     {
         if (App.Capturing) return;
+        UpdatePanel();
         UpdateOverlay();
         timer.Start();
         if (App.Updated) await News();
@@ -355,6 +357,10 @@ public partial class MainWindow : Window
         else if (run) { dot = Pal.Green; st = it.Kind == "zapret" ? "работает" : "работает"; }
         else { dot = Pal.TextFaint; st = it.Message ?? (it.Kind == "zapret" ? "не запущен" : "не запущена"); }
 
+        string custom=run?C.ActiveColor:C.IdleColor;
+        bool colored=Pal.Custom(custom) && !it.Busy && dot!=Pal.Red && dot!=Pal.Amber;
+        var cardFill=colored?Ui.Mix(Pal.Surface,Pal.Brush(custom),.09):run?Ui.Mix(Pal.Surface,Pal.Green,.065):Pal.Surface;
+        if(colored)dot=Pal.Readable(Pal.Brush(custom),cardFill);
         var detail = new List<string>();
         if (it.Kind == "zapret" && exists) detail.Add("стратегия " + Zapret.Pretty(e.Cfg.Zapret.Strategy));
         if (it.IsVpn) detail.Add(it.AutoConnect && it.Kind == "warp" ? "автоподключение" : it.Kind == "happ" ? "подключение — в окне Happ" : "без автоподключения");
@@ -462,9 +468,9 @@ public partial class MainWindow : Window
         var card = new Border
         {
             Tag = it,
-            Background = run ? Ui.Mix(Pal.Surface, Pal.Green, .065) : Pal.Surface,
-            BorderBrush = Pal.Border,
-            BorderThickness = new Thickness(1),
+            Background = cardFill,
+            BorderBrush = colored ? dot : Pal.Border,
+            BorderThickness = colored ? new Thickness(3,0,0,0):new Thickness(1),
             CornerRadius = new CornerRadius(e.Cfg.Radius),
             MinHeight = (tiles ? 158 : compact ? 56 : 74) + e.Cfg.CardSize * 10,
             Padding = new Thickness(tiles ? 12 : 16, tiles ? 10 : 6, 8, tiles ? 10 : 6),

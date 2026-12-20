@@ -261,7 +261,7 @@ public class Engine
         return ok;
     }
 
-    public async Task Disconnect(Item it)
+    public async Task Disconnect(Item it,bool resume=true)
     {
         if (it.Kind == "happ") { Msg(it, "отключите VPN в окне Happ"); return; }
         it.Busy = true; Msg(it, "отключаю…");
@@ -271,7 +271,7 @@ public class Engine
         it.Busy = false; Refresh();
         Msg(it, off ? null : "не отключился: " + (err ?? "нет ответа от WARP"), !off);
         Log.Write("warp", off ? "отключён" : "не отключился: " + err);
-        if (off) await ResumeZapretAfterVpn();
+        if (off && resume) await ResumeZapretAfterVpn();
     }
 
     // Раз в несколько секунд: VPN подключили не из Старт-пака, а zapret работает. true — предупредить один раз.

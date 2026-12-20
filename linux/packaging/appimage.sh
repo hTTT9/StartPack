@@ -6,7 +6,9 @@ version=${2:?version required}
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 dir="$out/AppDir"
 name=StartPack-x86_64.AppImage
-mkdir -p "$dir/usr/bin"
+mkdir -p "$dir/usr/bin" "$dir/usr/share/metainfo" "$dir/usr/share/applications"
+cp packaging/io.github.hTTT9.StartPack.metainfo.xml "$dir/usr/share/metainfo/"
+cp packaging/startpack.desktop "$dir/usr/share/applications/"
 cp "$out/publish/startpack" "$dir/usr/bin/startpack"
 cp packaging/startpack.desktop "$dir/startpack.desktop"
 cp ../assets/app-256.png "$dir/startpack.png"

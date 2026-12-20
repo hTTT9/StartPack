@@ -25,6 +25,8 @@ bash packaging/appimage.sh "$OUT" "$VER"
 stage() {   # общий набор файлов для .deb и .rpm
   local root="$1"
   mkdir -p "$root/opt/startpack" "$root/usr/bin" "$root/usr/share/applications" "$root/usr/share/icons/hicolor/256x256/apps"
+  mkdir -p "$root/usr/share/metainfo"
+  cp packaging/io.github.hTTT9.StartPack.metainfo.xml "$root/usr/share/metainfo/"
   cp "$BIN" "$root/opt/startpack/startpack"
   ln -sf ../../opt/startpack/startpack "$root/usr/bin/startpack"
   cp "$DESKTOP" "$root/usr/share/applications/startpack.desktop"
@@ -79,6 +81,7 @@ mkdir -p %{buildroot}
 cp -a $STAGE/. %{buildroot}/
 
 %files
+/usr/share/metainfo/io.github.hTTT9.StartPack.metainfo.xml
 /opt/startpack/startpack
 /usr/bin/startpack
 /usr/share/applications/startpack.desktop

@@ -18,6 +18,11 @@ public partial class Config
     public int TextSize { get; set; }
     public int CardSize { get; set; }
     public int Radius { get; set; } = 12;
+    public string Background { get; set; }
+    public string ActiveColor { get; set; }
+    public string IdleColor { get; set; }
+    public int OverlayOpacity { get; set; } = 90;
+    public PanelOptions Panel { get; set; } = new();
     public string Accent { get; set; } = "auto";
 
     public void NormalizeLayout()
@@ -28,6 +33,9 @@ public partial class Config
         Sections = (Sections ?? new()).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList();
         foreach (var s in new[] { "Обход блокировок", "Программы", "VPN" })
             if (!Sections.Contains(s)) Sections.Add(s);
+        Panel ??= new();
+        Panel.Normalize();
+        OverlayOpacity=Math.Clamp(OverlayOpacity,20,100);
         Folded ??= new();
         Folded.RemoveAll(x => !Sections.Contains(x));
         Profiles ??= new();

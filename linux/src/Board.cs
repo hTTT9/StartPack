@@ -57,6 +57,7 @@ public partial class MainWindow
                 line.Children.Add(Ui.Text(n.State switch { "ok" => n.Ms >= 0 ? n.Ms + " мс" : "доступен", "fail" => "нет связи", "checking" => "…", _ => "не проверено" }, 12, Pal.TextDim));
                 content.Children.Add(line);
             }
+        overlay.Opacity=Math.Clamp(C.OverlayOpacity,20,100)/100d;
         overlay.Background = Pal.Surface;
         overlay.Content = content;
         if (!overlay.IsVisible) overlay.Show();
@@ -88,12 +89,14 @@ public partial class MainWindow
         if (IsVisible && C.Theme == "system" && Pal.Dark != Pal.UseDark(C.Theme, colors.ThemeVariant)) ApplyLook();
     });
 
-    void ApplyLook()
+    internal void ApplyLook()
     {
         string filter = search.Text;
         var offset = scroll.Offset;
-        Pal.Apply(Application.Current, C.Theme, C.Accent);
+        Pal.Apply(Application.Current, C.Theme, C.Accent,C);
+        Background=Pal.Bg;
         BuildWindow();
+        Rebuild(); UpdatePanel();
         search.IsVisible = runningOnly || !string.IsNullOrEmpty(filter);
         search.Text = filter;
         Dispatcher.UIThread.Post(() => scroll.Offset = offset, DispatcherPriority.Loaded);
